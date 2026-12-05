@@ -2,7 +2,7 @@
 
 The configuration framework for [polish](https://github.com/Univers42/polish):
 a `~/.polish/` tree with ordered config modules, a plugin system with a
-catalog, a prompt theme engine with thirty themes, written guides, and a `conf`
+catalog, a prompt theme engine with thirty-six themes and twelve colour schemes, written guides, and a `conf`
 command that keeps everything toggleable and documented.
 
 ## Install
@@ -66,7 +66,7 @@ help_conf            every alias, function, variable and option, documented
 help_conf -s <term>  search names and descriptions — the fastest way in
 conf list            what is on and off        conf on|off <name>
 conf doctor          anything wrong with the load
-prompt list          the thirty themes         prompt <name>  ·  prompt save <name>
+prompt list          the 36 themes             prompt <name>  ·  prompt save <name>
 prompt preview       render every theme with this directory's live data
 prompt new <name>    scaffold your own         prompt tokens  the token language
 hxp list             installed plugins         hxp info <name>

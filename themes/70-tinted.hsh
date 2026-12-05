@@ -1,0 +1,35 @@
+#!/usr/bin/env polish
+# themes/70-tinted.hsh — themes that take every colour from the palette.
+#
+# None of these names a colour number: each draws with slot names
+# ({f:accent}, {f:muted}, {b:faint}), so `prompt scheme nord` or
+# `prompt palette accent '#ff8700'` restyles them completely. They are the
+# themes to pick if you want one look and many colourings. test/prompt.hsh
+# fails if a numeric {f:N} or {b:N} creeps into this file.
+
+# arc — rounded two-row frame; repo-aware path and git on the top row.
+hx_theme arc tinted 'path vcs' 'rounded two-row frame in your scheme; path and git on top' \
+    '{f:faint}{tls}{h}{r} {f:accent}{bold}{path}{/bold}{r}{f:alt}{vcs}{r}{f:muted}{took}{r}{nl}{f:faint}{bls}{h}{r}{stf}{arr}{r} '
+
+# duo — one line, two hues: the directory and the branch.
+hx_theme duo tinted '' 'one line, two hues: directory in accent, branch in alt' \
+    '{f:accent}{bold}{base}{/bold}{r}{f:alt}{git}{r}{f:err}{fail}{r} {stf}{arr2}{r} '
+
+# rail — a margin rail; who and where on top, the prompt character below.
+hx_theme rail tinted '' 'a margin rail; user, host and path above the cursor' \
+    '{f:faint}{v}{r} {f:muted}{user}{r}{f:faint}@{r}{f:muted}{host}{r} {f:accent}{cwd:3}{r}{f:alt}{git}{r}{f:muted}{took}{r}{nl}{f:faint}{v}{r} {stf}{priv}{r} '
+
+# badge — the directory as a filled block. Faint text on accent reads in a
+# dark scheme (light accent, dark faint) and in paper (the reverse).
+hx_theme badge tinted '' 'the directory as a filled block of the accent colour' \
+    '{b:accent}{f:faint}{bold} {base} {/bold}{r}{f:alt}{git}{r}{f:err}{fail}{r} {stf}{arr}{r} '
+
+# lean — the path and an arrow; branch and timing on the right.
+hx_theme lean tinted '' 'two path components and an arrow; git on the right' \
+    '{f:muted}{cwd:2}{r} {stf}{arr}{r} ' \
+    '{f:alt}{git}{r}{f:faint}{took}{r}'
+
+# crest — everything a project switch changes: path, git, venv, toolchain.
+hx_theme crest tinted 'path vcs venv lang' 'path, git, venv and toolchain over a bare arrow; clock right' \
+    '{f:alt}{dia}{r} {f:text}{bold}{path}{/bold}{r}{f:accent}{vcs}{r}{f:muted}{venv}{lang}{r}{nl}{stf}{arr}{r} ' \
+    '{f:faint}{time}{r}'

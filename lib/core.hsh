@@ -435,6 +435,16 @@ hx_conf_save() {
         printf 'set %-16s %s\n' HX_PATH_STYLE "${HX_PATH_STYLE:-smart}"
         printf 'set %-16s %s\n' HX_PATH_MAX  "${HX_PATH_MAX:-4}"
         printf 'set %-16s %s\n' HX_HIST_SIZE "${HX_HIST_SIZE:-20000}"
+        # A named scheme is re-read from its definition at startup, so an
+        # upgrade that retunes it reaches you; only a hand-set palette
+        # stores its slots.
+        printf 'set %-16s %s\n' HX_PS_SCHEME "${HX_PS_SCHEME:-default}"
+        if [ "${HX_PS_SCHEME:-}" = custom ]; then
+            for name in HX_PS_OK HX_PS_ERR HX_PS_ACCENT HX_PS_ALT HX_PS_MUTED \
+                    HX_PS_FAINT HX_PS_TEXT; do
+                printf 'set %-16s %s\n' "$name" "${!name}"
+            done
+        fi
     } > "$tmp" && command mv "$tmp" "$HX_CONF"
 }
 

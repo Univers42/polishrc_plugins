@@ -52,10 +52,13 @@
 # ── THE TOKEN LANGUAGE ──────────────────────────────────────────────────────
 #
 # Themes are written in tokens rather than raw escapes, so that one palette
-# change restyles all thirty, an 8-colour terminal degrades instead of
+# change restyles every theme drawn in slot names ({f:accent}), an 8-colour terminal degrades instead of
 # smearing, and an ASCII terminal gets ASCII instead of tofu.
 #
 #   colour     {f:117} {b:24} {/f} {/b} {r} {bold}{/bold} {ul}{/ul} {rev}{/rev}
+#              {f:accent} {b:muted} — a palette slot (ok err accent alt muted
+#              faint text), so `prompt scheme` recolours it
+#              {f:#88c0d0} — hex; exact on true colour, nearest index if not
 #   status     {stf} foreground by exit status   {stg} ✔ or ✘
 #              {stb} background by exit status   {priv} $ or # by uid
 #   place      {cwd} ~/full   {cwd:2} last two   {base} basename
@@ -74,20 +77,35 @@
 # ── 1. state ────────────────────────────────────────────────────────────────
 declare -A HX_THEME_PS1 HX_THEME_RPS1 HX_THEME_DESC HX_THEME_FAMILY HX_THEME_NEEDS
 HX_THEME_ORDER=()
-HX_THEME_FAMILIES="minimal classic frames blocks expressive focus local"
+HX_THEME_FAMILIES="minimal classic frames blocks expressive focus tinted local"
 
 # Dynamic segments. Plain text, never escapes (rule 2 above).
 HX_PS_PATH=''; HX_PS_VCS=''; HX_PS_VENV=''; HX_PS_LANG=''
 HX_PS_CTX='';  HX_PS_RULE=''; HX_PS_LOAD=''
 HX_PS_NEEDS=''
 
-# Palette. Every theme draws from these names, so `conf set HX_PS_ACCENT 208`
-# restyles the whole set without touching a theme file.
+# Palette: seven named slots. A theme that colours with {f:accent} rather
+# than {f:117} is restyled by `prompt scheme` and `prompt palette`; the
+# `tinted` family is written that way throughout. A slot holds a 256-colour
+# index or #rrggbb (true colour where the terminal has it, nearest index
+# where it does not). HX_PS_SCHEME names the scheme they came from, or
+# `custom` once a slot was set by hand.
+HX_PS_SLOTS="ok err accent alt muted faint text"
+# A config from before schemes may set a slot and name no scheme; calling
+# that `default` would let the scheme overwrite colours someone chose.
+if [ -z "${HX_PS_SCHEME:-}" ] && [ -n "${HX_PS_OK:-}${HX_PS_ERR:-}${HX_PS_ACCENT:-}${HX_PS_MUTED:-}${HX_PS_FAINT:-}" ]; then
+    HX_PS_SCHEME=custom
+fi
 HX_PS_OK="${HX_PS_OK:-114}"          # success green
 HX_PS_ERR="${HX_PS_ERR:-203}"        # failure red
 HX_PS_ACCENT="${HX_PS_ACCENT:-117}"  # the colour a theme leans on
+HX_PS_ALT="${HX_PS_ALT:-141}"        # a second accent, for branches and badges
 HX_PS_MUTED="${HX_PS_MUTED:-244}"    # secondary text
 HX_PS_FAINT="${HX_PS_FAINT:-238}"    # rules and frames
+HX_PS_TEXT="${HX_PS_TEXT:-252}"      # primary text
+HX_PS_SCHEME="${HX_PS_SCHEME:-default}"
+declare -A HX_SCHEME_DEF HX_SCHEME_DESC
+HX_SCHEME_ORDER=()
 
 HX_PATH_STYLE="${HX_PATH_STYLE:-smart}"
 HX_PATH_MAX="${HX_PATH_MAX:-4}"
@@ -103,7 +121,7 @@ HX_GIT_DEEP="${HX_GIT_DEEP:-1}"
 # built only out of percent escapes costs literally zero shell work.
 #
 # The template is stored raw. Token expansion happens when a theme is applied
-# or previewed, so starting a shell expands one theme, not thirty.
+# or previewed, so starting a shell expands one theme, not all of them.
 hx_theme() {
     local name="$1" family="$2" needs="$3" desc="$4" ps1="$5" rps1="${6:-}"
     hx_key_ok "$name" || { hx_error_record "bad theme name: $name"; return 1; }
@@ -122,23 +140,76 @@ hx_theme_names() {
 }
 hx_theme_known() { [ -n "${HX_THEME_PS1[$1]+set}" ]; }
 
+# hx_scheme <name> <description> <ok> <err> <accent> <alt> <muted> <faint> <text>
+#
+# A colour scheme is one value per palette slot, in HX_PS_SLOTS order. Each
+# value is a 256-colour index or #rrggbb; a scheme with a bad value is
+# refused at registration, so `prompt scheme` can never half-apply one.
+hx_scheme() {
+    local name="$1" desc="$2" v
+    hx_key_ok "$name" || { hx_error_record "bad scheme name: $name"; return 1; }
+    shift 2
+    [ $# -eq 7 ] || { hx_error_record "scheme $name: needs 7 colours, got $#"; return 1; }
+    for v in "$@"; do
+        _hx_colour_ok "$v" || { hx_error_record "scheme $name: bad colour '$v'"; return 1; }
+    done
+    [ -n "${HX_SCHEME_DEF[$name]+set}" ] || HX_SCHEME_ORDER+=("$name")
+    hx_aset HX_SCHEME_DEF  "$name" "$*"
+    hx_aset HX_SCHEME_DESC "$name" "$desc"
+}
+hx_scheme_known() { [ -n "${HX_SCHEME_DEF[$1]+set}" ]; }
+
+# _hx_colour_ok <value> — a 0-255 index or six hex digits after a #.
+_hx_colour_ok() {
+    case "$1" in
+        '#'*) hx_hex_rgb "$1" ;;
+        ''|*[!0-9]*) return 1 ;;
+        *) [ "$1" -le 255 ] ;;
+    esac
+}
+
+# _hx_scheme_load <name> — copy a scheme into the palette slots. It does not
+# re-apply the theme; callers that want the prompt redrawn do that.
+_hx_scheme_load() {
+    hx_scheme_known "$1" || return 1
+    set -- ${HX_SCHEME_DEF[$1]}
+    HX_PS_OK="$1"; HX_PS_ERR="$2"; HX_PS_ACCENT="$3"; HX_PS_ALT="$4"
+    HX_PS_MUTED="$5"; HX_PS_FAINT="$6"; HX_PS_TEXT="$7"
+}
+
 # ── 3. token expansion ──────────────────────────────────────────────────────
 
 # _hx_fg <index> / _hx_bg <index> — a palette colour in zsh prompt syntax,
 # degraded by terminal depth. Emitting %F{n} rather than a raw escape is what
 # lets hellish count the prompt's width correctly.
-_hx_fg() {
-    case "${HX_COLOR_DEPTH:-$(hx_color_depth)}" in
-        none) HX_RET='' ;;
-        8)    HX_RET="%F{$(( $(hx_basic8 "$1") - 30 ))}" ;;
-        *)    HX_RET="%F{$1}" ;;
+_hx_fg() { _hx_col F "$1"; }
+_hx_bg() { _hx_col K "$1"; }
+
+# _hx_col <F|K> <colour> — the shared body. <colour> is an index, #rrggbb,
+# or a slot name (accent, muted, ...); an unknown name or a malformed value
+# renders as no colour rather than as garbage in the prompt.
+_hx_col() {
+    local c="$2" depth="${HX_COLOR_DEPTH:-$(hx_color_depth)}"
+    case "$c" in
+        ok) c="$HX_PS_OK" ;;         err) c="$HX_PS_ERR" ;;
+        accent) c="$HX_PS_ACCENT" ;; alt) c="$HX_PS_ALT" ;;
+        muted) c="$HX_PS_MUTED" ;;   faint) c="$HX_PS_FAINT" ;;
+        text) c="$HX_PS_TEXT" ;;
     esac
-}
-_hx_bg() {
-    case "${HX_COLOR_DEPTH:-$(hx_color_depth)}" in
-        none) HX_RET='' ;;
-        8)    HX_RET="%K{$(( $(hx_basic8 "$1") - 30 ))}" ;;
-        *)    HX_RET="%K{$1}" ;;
+    HX_RET=''
+    [ "$depth" = none ] && return 0
+    case "$c" in
+        '#'*)
+            if [ "$depth" = 24 ] && hx_hex_rgb "$c"; then
+                HX_RET="%$1{$c}"; return 0
+            fi
+            hx_hex256 "$c" || { HX_RET=''; return 0; }
+            c="$HX_RET" ;;
+        ''|*[!0-9]*) HX_RET=''; return 0 ;;
+    esac
+    case "$depth" in
+        8) HX_RET="%$1{$(( $(hx_basic8 "$c") - 30 ))}" ;;
+        *) HX_RET="%$1{$c}" ;;
     esac
 }
 
@@ -171,7 +242,7 @@ _hx_sub_num() {
         n="${rest%%\}*}"
         s="${rest#*\}}"
         case "$n" in
-            ''|*[!0-9]*) out="$out" ;;
+            ''|*[!0-9a-zA-Z#]*) out="$out" ;;
             *) if [ "$which" = 38 ]; then _hx_fg "$n"; else _hx_bg "$n"; fi
                out="$out$HX_RET" ;;
         esac
@@ -570,7 +641,7 @@ hx_prompt_apply() {
 }
 
 _hx_ps2() {
-    hx_prompt_expand '{f:'"$HX_PS_FAINT"'}{h}{h}{tri}{r} '
+    hx_prompt_expand '{f:faint}{h}{h}{tri}{r} '
     printf '%s' "$HX_RET"
 }
 
@@ -657,6 +728,7 @@ prompt() {
         tokens)         _prompt_tokens ;;
         colors|colours) _prompt_colors ;;
         palette)        _prompt_palette "$@" ;;
+        scheme|schemes) _prompt_scheme "$@" ;;
         width)          hx_cols -r >/dev/null; printf '%s columns\n' "$(hx_cols)" ;;
         nerd)           _prompt_nerd "$1" ;;
         doctor)         _prompt_doctor ;;
@@ -675,7 +747,7 @@ theme() { prompt "$@"; }
 hx_func_doc theme "alias for the prompt command" "theme <name>"
 
 _prompt_help() {
-    hx_head "prompt — thirty themes, and the language to write the thirty-first"
+    hx_head "prompt — $(hx_theme_names | grep -c .) themes, $(printf '%s\n' "${HX_SCHEME_ORDER[@]}" | grep -c .) colour schemes, and the language to write more"
     hx_kv "prompt"              "which theme is on, and what it shows"
     hx_kv "prompt list [family]" "every theme, grouped; the active one marked"
     hx_kv "prompt <name>"       "switch now (this session only)"
@@ -690,7 +762,9 @@ _prompt_help() {
     hx_kv "prompt edit [name]"  "open the file a theme lives in"
     hx_kv "prompt export [name]" "print a theme's PS1, ready to paste anywhere"
     hx_kv "prompt tokens"       "the token language, in full"
-    hx_kv "prompt palette [k v]" "read or restyle the five palette colours"
+    hx_kv "prompt scheme [name]" "colour schemes: nord, dracula, gruvbox, light, ..."
+    hx_kv "prompt scheme preview" "the active theme drawn in every scheme"
+    hx_kv "prompt palette [k v]" "read or set one palette colour (index or #hex)"
     hx_kv "prompt colors"       "the 256-colour ramp, for picking numbers"
     hx_kv "prompt nerd on|off"  "powerline glyphs (needs a patched font)"
     hx_kv "prompt doctor"       "what this terminal and this shell support"
@@ -945,6 +1019,8 @@ _prompt_tokens() {
     hx_head "the token language"
     hx_sub "colour"
     hx_kv "{f:117} {b:24}"   "foreground / background, any 256-colour index"
+    hx_kv "{f:accent}"       "a palette slot: ok err accent alt muted faint text"
+    hx_kv "{f:#88c0d0}"      "hex: exact on true colour, the nearest index if not"
     hx_kv "{/f} {/b} {r}"    "end foreground / background / everything"
     hx_kv "{bold}{/bold}"    "also {ul}{/ul} and {rev}{/rev}"
     hx_sub "reacts to the last command"
@@ -979,26 +1055,99 @@ _prompt_tokens() {
 }
 
 _prompt_palette() {
-    local k="$1" v="$2"
+    local k="$1" v="$2" slot var
     if [ -z "$k" ]; then
-        hx_head "palette"
-        hx_kv "HX_PS_OK     $HX_PS_OK"     "$(hx_f "$HX_PS_OK")the colour of success$HX_R"
-        hx_kv "HX_PS_ERR    $HX_PS_ERR"    "$(hx_f "$HX_PS_ERR")the colour of failure$HX_R"
-        hx_kv "HX_PS_ACCENT $HX_PS_ACCENT" "$(hx_f "$HX_PS_ACCENT")what a theme leans on$HX_R"
-        hx_kv "HX_PS_MUTED  $HX_PS_MUTED"  "$(hx_f "$HX_PS_MUTED")secondary text$HX_R"
-        hx_kv "HX_PS_FAINT  $HX_PS_FAINT"  "$(hx_f "$HX_PS_FAINT")rules and frames$HX_R"
-        hx_note "prompt palette HX_PS_ACCENT 208   ·   prompt colors for the ramp"
+        hx_head "palette  (scheme: $HX_PS_SCHEME)"
+        _hx_palette_row ok     "the colour of success"
+        _hx_palette_row err    "the colour of failure"
+        _hx_palette_row accent "what a theme leans on"
+        _hx_palette_row alt    "a second accent: branches, badges"
+        _hx_palette_row muted  "secondary text"
+        _hx_palette_row faint  "rules and frames"
+        _hx_palette_row text   "primary text"
+        hx_note "prompt palette accent 208  ·  prompt palette accent '#ff8700'  ·  prompt scheme"
         return 0
     fi
-    case "$k" in
-        HX_PS_OK|HX_PS_ERR|HX_PS_ACCENT|HX_PS_MUTED|HX_PS_FAINT) ;;
-        *) hx_err "palette keys: HX_PS_OK HX_PS_ERR HX_PS_ACCENT HX_PS_MUTED HX_PS_FAINT"; return 2 ;;
+    slot="$(printf '%s' "${k#HX_PS_}" | tr 'A-Z' 'a-z')"
+    case " $HX_PS_SLOTS " in
+        *" $slot "*) ;;
+        *) hx_err "palette slots: $HX_PS_SLOTS"; return 2 ;;
     esac
-    case "$v" in ''|*[!0-9]*) hx_err "a colour is a number from 0 to 255"; return 2 ;; esac
-    eval "$k=\"\$v\""
+    _hx_colour_ok "$v" || { hx_err "a colour is 0-255 or #rrggbb"; return 2; }
+    var="HX_PS_$(printf '%s' "$slot" | tr 'a-z' 'A-Z')"
+    hx_key_ok "$var" && eval "$var=\"\$v\""
+    HX_PS_SCHEME=custom
     hx_prompt_apply "${HX_THEME:-vault}"
     hx_conf_save
-    hx_ok "$k = $v"
+    hx_ok "$slot = $v  (scheme is now custom)"
+}
+
+# _hx_palette_row <slot> <meaning> — one line of `prompt palette`.
+_hx_palette_row() {
+    local var v
+    var="HX_PS_$(printf '%s' "$1" | tr 'a-z' 'A-Z')"
+    v="${!var}"
+    printf '  %s   %s  %-7s %-8s%s %s%s\n' "$(hx_b "$v")" "$HX_R" "$1" "$v" \
+        "$(hx_f "$v")" "$2" "$HX_R"
+}
+
+# prompt scheme                list them, each with a swatch of its 7 slots
+# prompt scheme <name>         switch to it and keep it
+# prompt scheme preview        the active theme drawn in every scheme
+_prompt_scheme() {
+    local want="${1:-}" n
+    case "$want" in
+        ''|list|ls) _hx_scheme_list; return 0 ;;
+        preview)    _hx_scheme_preview; return 0 ;;
+    esac
+    hx_scheme_known "$want" || { hx_err "no such scheme: $want  (prompt scheme)"; return 1; }
+    _hx_scheme_load "$want"
+    HX_PS_SCHEME="$want"
+    hx_prompt_apply "${HX_THEME:-vault}" || return 1
+    hx_conf_save
+    printf '%s%s%s  ' "$HX_GRN" "$want" "$HX_R"
+    hx_prompt_render "${HX_THEME:-vault}"
+    printf '\n'
+    case "${HX_THEME_FAMILY[${HX_THEME:-vault}]}" in
+        tinted|local) ;;
+        *) hx_note "'${HX_THEME:-vault}' uses fixed colours in places; the tinted family follows a scheme fully (prompt list tinted)" ;;
+    esac
+}
+
+_hx_scheme_list() {
+    local n v
+    hx_head "colour schemes"
+    for n in "${HX_SCHEME_ORDER[@]}"; do
+        if [ "$n" = "$HX_PS_SCHEME" ]; then
+            printf '  %s%s%s ' "$HX_GRN" "$HX_G_TRI" "$HX_R"
+        else
+            printf '    '
+        fi
+        for v in ${HX_SCHEME_DEF[$n]}; do printf '%s  %s' "$(hx_b "$v")" "$HX_R"; done
+        printf '  %s%-11s%s %s%s%s\n' "$HX_B" "$n" "$HX_R" "$HX_GRY" "${HX_SCHEME_DESC[$n]}" "$HX_R"
+    done
+    [ "$HX_PS_SCHEME" = custom ] && printf '  %s%s custom%s  (set with prompt palette)\n' "$HX_GRN" "$HX_G_TRI" "$HX_R"
+    hx_note "prompt scheme <name> to switch  ·  prompt scheme preview  ·  hx_scheme in themes/90-local.hsh adds one"
+}
+
+# Draw the active theme once per scheme, then put the palette back. The
+# palette is saved slot by slot, not by scheme name, so a custom palette
+# survives a preview too.
+_hx_scheme_preview() {
+    local n t="${HX_THEME:-vault}" sv="$HX_PS_OK $HX_PS_ERR $HX_PS_ACCENT $HX_PS_ALT $HX_PS_MUTED $HX_PS_FAINT $HX_PS_TEXT"
+    hx_head "$t in every scheme"
+    for n in "${HX_SCHEME_ORDER[@]}"; do
+        _hx_scheme_load "$n"
+        printf '\n  %s%-11s%s ' "$HX_B" "$n" "$HX_R"
+        hx_prompt_render "$t"
+        printf '\n'
+    done
+    printf '\n'
+    set -- $sv
+    HX_PS_OK="$1"; HX_PS_ERR="$2"; HX_PS_ACCENT="$3"; HX_PS_ALT="$4"
+    HX_PS_MUTED="$5"; HX_PS_FAINT="$6"; HX_PS_TEXT="$7"
+    hx_prompt_apply "$t" >/dev/null 2>&1
+    return 0
 }
 
 _prompt_colors() {

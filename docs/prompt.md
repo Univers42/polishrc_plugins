@@ -1,11 +1,12 @@
 # The prompt
 
-Thirty themes, a token language to write more, and an engine that does almost
+Thirty-six themes, twelve colour schemes, a token language to write more, and an engine that does almost
 nothing per prompt because polish does the work in C.
 
 ```sh
 prompt                which theme is on, what it shows, what it costs
-prompt list           all thirty, grouped by family
+prompt list           all of them, grouped by family
+prompt scheme <name>  recolour: nord, dracula, gruvbox, paper (light), ...
 prompt preview        render every one with your real directory and branch
 prompt gallery        the same, with descriptions and right prompts
 prompt <name>         switch now
@@ -19,7 +20,7 @@ prompt next | prev | random
 
 ## Choosing one
 
-Start with `prompt preview`. It draws all thirty using your current directory
+Start with `prompt preview`. It draws every theme using your current directory
 and git state, so you are comparing things you can read rather than names.
 
 The families are a way of narrowing, not a taxonomy:
@@ -32,6 +33,7 @@ The families are a way of narrowing, not a taxonomy:
 | `blocks` | filled colour reads as objects, not words | `powerline`, `slab` |
 | `expressive` | pick the palette first | `ember`, `neon` |
 | `focus` | each answers one question you ask all day | `cockpit`, `gitlab` |
+| `tinted` | one look, any colouring: every colour comes from the scheme | `arc`, `crest` |
 
 Two worth calling out because they are unlike the rest:
 
@@ -43,14 +45,42 @@ Two worth calling out because they are unlike the rest:
 
 ## Making it yours without writing a theme
 
-Every theme draws from five palette colours. Change one and all thirty
-restyle:
+Colours come from a palette of seven named slots: `ok`, `err`, `accent`,
+`alt`, `muted`, `faint`, `text`. A **scheme** sets all seven at once:
 
 ```sh
-prompt palette                        show them
-prompt palette HX_PS_ACCENT 208       the colour themes lean on
-prompt palette HX_PS_ERR 196          the colour of failure
+prompt scheme                         the twelve schemes, each with a swatch
+prompt scheme nord                    switch, and keep it for new shells
+prompt scheme preview                 your theme drawn in every scheme
+prompt scheme paper                   for a LIGHT terminal background
+```
+
+What a scheme reaches depends on how the theme was written. The `tinted`
+family draws every colour from a slot, so a scheme restyles it completely.
+The older families use fixed colour numbers for most things; there a scheme
+changes the success/failure colours and little else.
+
+One slot at a time, as a 256-colour index or a hex colour:
+
+```sh
+prompt palette                        show the seven slots
+prompt palette accent 208             a 256-colour index
+prompt palette accent '#ff8700'       hex: exact on a true-colour terminal
 prompt colors                         the 256-colour ramp, to pick a number
+```
+
+Setting a slot by hand switches the scheme to `custom`, and the seven values
+are saved in `polish.conf`. A named scheme is saved by name only and re-read
+at startup, so an upgrade that retunes it reaches you.
+
+Hex colours are drawn exactly when `COLORTERM` is `truecolor` or `24bit`,
+as the nearest of the 256 colours otherwise, and as the nearest of the
+basic eight on an 8-colour terminal.
+
+Add a scheme of your own in `themes/90-local.hsh` (values in slot order):
+
+```sh
+hx_scheme sunset 'warm dusk' '#9ece6a' '#f7768e' '#ff9e64' '#bb9af7' 244 238 252
 ```
 
 Other knobs, all persisted by `conf set`:
