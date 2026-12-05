@@ -11,11 +11,11 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'command rm -rf "$WORK"' EXIT
 FAIL=0
 
 mkdir -p "$WORK/fw/bin" "$WORK/fw/plugins" "$WORK/home/.polish/plugins"
-cp "$ROOT/bin/hx-fetch-plugin" "$WORK/fw/bin/"
+command cp "$ROOT/bin/hx-fetch-plugin" "$WORK/fw/bin/"
 printf 'true\n' > "$WORK/dirhistory.plugin.zsh"
 printf 'true\n' > "$WORK/sudo.plugin.zsh"
 printf 'omz-dirhistory\tzsh\tfile://%s/dirhistory.plugin.zsh\ton\td\n' \
