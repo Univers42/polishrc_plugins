@@ -1,0 +1,66 @@
+name: test
+
+# Every suite, on every platform polish ships a binary for, against the
+# latest released polish. The framework is installed the way a user gets it
+# (install.sh --plugins all), so the omz/classic plugins are fetched too.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  suites:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: polish-linux-x86_64
+          - os: ubuntu-24.04-arm
+            asset: polish-linux-aarch64
+          - os: macos-latest
+            asset: polish-darwin-arm64
+          - os: macos-15-intel
+            asset: polish-darwin-x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      HELLISH_NO_UPDATE_CHECK: "1"
+      HELLISH_BANNER: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the latest polish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          cd "$RUNNER_TEMP"
+          gh release download --repo Univers42/polish \
+            --pattern "${{ matrix.asset }}" \
+            --pattern "${{ matrix.asset }}.sha256"
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c "${{ matrix.asset }}.sha256"
+          else
+            shasum -a 256 -c "${{ matrix.asset }}.sha256"
+          fi
+          install -m 755 "${{ matrix.asset }}" "$HOME/.local/bin/polish"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install the framework from this checkout
+        run: |
+          polish --version | head -1
+          sh install.sh --plugins all
+      - name: Configuration suite
+        run: polish "$HOME/.polish/test/run.hsh"
+      - name: Prompt suite
+        run: polish "$HOME/.polish/test/prompt.hsh"
+      - name: Prompt examples
+        run: polish "$HOME/.polish/test/examples_prompt.hsh"
+      - name: Plugin fetcher
+        run: sh test/fetch_plugin_test.sh
