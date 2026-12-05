@@ -165,6 +165,53 @@ _leaky=$(grep -rn '\(^\|[;&|] *\|&& *\)\(rm\|mv\|cp\) ' \
 t_eq "" "$_leaky" "no unguarded rm/mv/cp inside functions"
 
 # ── shims ───────────────────────────────────────────────────────────────────
+t_head "lib/sys.hsh: one answer on Linux and macOS"
+# Each primitive replaced a GNU-only call that printed NOTHING on macOS (the
+# errors went to /dev/null), so the checks are on shape: a probe that comes
+# back empty or malformed is exactly the old bug.
+_isnum() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
+_isnum "$(hx_ncpu)" && t_ok "hx_ncpu is a number" || t_bad "hx_ncpu: [$(hx_ncpu)]"
+case "$(hx_loadavg)" in
+    *[0-9].*' '*[0-9].*' '*[0-9].*) t_ok "hx_loadavg has three averages" ;;
+    *) t_bad "hx_loadavg: [$(hx_loadavg)]" ;;
+esac
+case "$(hx_uptime)" in 'up '*[0-9]' '[mhd]*) t_ok "hx_uptime reads like uptime -p" ;;
+    *) t_bad "hx_uptime: [$(hx_uptime)]" ;; esac
+read -r _u _t <<EOF_MEM
+$(hx_mem_mb)
+EOF_MEM
+_isnum "$_u" && _isnum "$_t" && [ "$_t" -gt 0 ] && [ "$_u" -le "$_t" ] \
+    && t_ok "hx_mem_mb is used <= total" || t_bad "hx_mem_mb: [$_u $_t]"
+read -r _u _t <<EOF_SWAP
+$(hx_swap_mb)
+EOF_SWAP
+_isnum "$_u" && _isnum "$_t" && t_ok "hx_swap_mb is two numbers" || t_bad "hx_swap_mb: [$_u $_t]"
+t_eq "0|1023|1.5K|10K|5.0G" \
+    "$(hx_human 0)|$(hx_human 1023)|$(hx_human 1536)|$(hx_human 10240)|$(hx_human 5368709120)" \
+    "hx_human matches numfmt --to=iec"
+HX_T_SYS="$(mktemp -d)"
+printf '12345' > "$HX_T_SYS/five"
+t_eq "5	$HX_T_SYS/five" "$(hx_files_by_size "$HX_T_SYS")" "hx_files_by_size: bytes<TAB>path"
+case "$(hx_file_stamp "$HX_T_SYS/five")" in *[0-9]:5) t_ok "hx_file_stamp is mtime:size" ;;
+    *) t_bad "hx_file_stamp: [$(hx_file_stamp "$HX_T_SYS/five")]" ;; esac
+_isnum "$(hx_file_dev "$HX_T_SYS")" && t_ok "hx_file_dev is a number" || t_bad "hx_file_dev"
+_isnum "$(hx_du_bytes "$HX_T_SYS")" && t_ok "hx_du_bytes is a number" || t_bad "hx_du_bytes"
+[ -n "$(hx_du_tree "$HX_T_SYS" 1)" ] && t_ok "hx_du_tree prints" || t_bad "hx_du_tree is empty"
+command rm -rf "$HX_T_SYS"
+case "$(hx_df_real | head -1)" in /*' '*%' '*' '*) t_ok "hx_df_real: mount pct size avail" ;;
+    *) t_bad "hx_df_real: [$(hx_df_real | head -1)]" ;; esac
+case "$(hx_top_mem 1)" in *.*' '*.*' '?*) t_ok "hx_top_mem: pmem pcpu name" ;;
+    *) t_bad "hx_top_mem: [$(hx_top_mem 1)]" ;; esac
+[ -n "$(_hx_os_name)" ] && t_ok "sysinfo names the OS ($(_hx_os_name))" || t_bad "_hx_os_name is empty"
+case "$(alias ll 2>/dev/null)" in
+    *group-directories-first*) hx_is_darwin && t_bad "ll uses a GNU-only flag on macOS" || t_ok "ll keeps dirs first on Linux" ;;
+    *) t_ok "ll has no GNU-only flag here" ;;
+esac
+command ls $HX_LS_COLOR$HX_LS_DIRS -d / >/dev/null 2>&1 && t_ok "the ls flags are accepted by this ls" \
+    || t_bad "ls rejects [$HX_LS_COLOR$HX_LS_DIRS]"
+unset _u _t
+unset -f _isnum
+
 t_head "shims for interpreter gaps"
 glob_into _G /etc/host*
 if [ "${#_G[@]}" -ge 1 ]; then t_ok "glob_into fills an array on match (${#_G[@]})"

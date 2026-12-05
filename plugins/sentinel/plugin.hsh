@@ -23,8 +23,7 @@ _sent_bar() {
 
 sys_disk() {
     hx_head "disk"
-    df -h -x tmpfs -x devtmpfs -x overlay 2>/dev/null | awk 'NR>1 && $2 != "0" { print $6, $5, $2, $4 }' \
-    | while read -r mount pct size avail; do
+    hx_df_real | while read -r mount pct size avail; do
         printf '  %-24s %s  %5s free of %s\n' "$mount" "$(_sent_bar "$pct" 18)" "$avail" "$size"
     done
 }
@@ -32,11 +31,11 @@ hx_func_doc sys_disk "disk usage per mount, with bars"
 
 sys_mem() {
     hx_head "memory"
-    free -m 2>/dev/null | awk '/^Mem:/ { printf "%d %d\n", $3, $2 }' | while read -r used total; do
+    hx_mem_mb | while read -r used total; do
         [ "$total" -gt 0 ] || continue
         printf '  %-24s %s  %s / %s MB\n' "ram" "$(_sent_bar $(( used * 100 / total )) 18)" "$used" "$total"
     done
-    free -m 2>/dev/null | awk '/^Swap:/ { printf "%d %d\n", $3, $2 }' | while read -r used total; do
+    hx_swap_mb | while read -r used total; do
         [ "${total:-0}" -gt 0 ] || continue
         printf '  %-24s %s  %s / %s MB\n' "swap" "$(_sent_bar $(( used * 100 / total )) 18)" "$used" "$total"
     done
@@ -45,18 +44,20 @@ hx_func_doc sys_mem "memory and swap usage"
 
 sys_load() {
     local l1 l5 l15 cores
-    read -r l1 l5 l15 _ < /proc/loadavg
-    cores=$(nproc 2>/dev/null || echo 1)
+    read -r l1 l5 l15 <<EOF_LOAD
+$(hx_loadavg)
+EOF_LOAD
+    cores=$(hx_ncpu)
     hx_head "load"
     printf '  %-24s %s  %s  %s   (%s cores)\n' "1 / 5 / 15 min" "$l1" "$l5" "$l15" "$cores"
-    printf '  %-24s %s\n' "uptime" "$(uptime -p 2>/dev/null || echo '?')"
+    printf '  %-24s %s\n' "uptime" "$(hx_uptime)"
 }
 hx_func_doc sys_load "load average and uptime"
 
 sys_top() {
     hx_head "top processes by memory"
-    ps -eo pmem,pcpu,comm --sort=-pmem 2>/dev/null | head -6 \
-        | awk 'NR>1 { printf "  %5s%%mem %5s%%cpu  %s\n", $1, $2, $3 }'
+    hx_top_mem 5 | awk '{ p = $1; c = $2; $1 = $2 = ""; sub(/^ +/, "")
+        printf "  %5s%%mem %5s%%cpu  %s\n", p, c, $0 }'
 }
 hx_func_doc sys_top "the five hungriest processes"
 
@@ -94,7 +95,7 @@ _sent_check() {
     [ "${HX_SENTINEL_WATCH:-0}" = "1" ] || return 0
     [ "$HX_SENT_WARNED" = "1" ] && return 0
     local worst
-    worst=$(df -h -x tmpfs -x devtmpfs 2>/dev/null | awk 'NR>1 { gsub(/%/,"",$5); if ($5+0 > m) { m=$5+0; p=$6 } } END { print m "|" p }')
+    worst=$(hx_df_real | awk '{ gsub(/%/, "", $2); if ($2 + 0 > m) { m = $2 + 0; p = $1 } } END { print m "|" p }')
     case "$worst" in
         ''|'|') return 0 ;;
     esac

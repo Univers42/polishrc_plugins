@@ -36,9 +36,7 @@ hx_func_doc clean "report and reclaim regenerable space in \$HOME (dry run unles
 diskfree() {
     local mount pct size avail
     hx_head "disk"
-    df -h -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null \
-        | awk 'NR>1 && $2 != "0" { print $6, $5, $2, $4 }' \
-        | while read -r mount pct size avail; do
+    hx_df_real | while read -r mount pct size avail; do
             printf '  %-26s %s  %6s free of %s\n' "$mount" "$(hx_bar "$pct" 18)" "$avail" "$size"
           done
     printf '\n  %sclean       what could be reclaimed, without deleting it%s\n' "$HX_GRY" "$HX_R"
@@ -52,7 +50,7 @@ hx_func_doc diskfree "disk usage per mount, with bars"
 bigdirs() {
     local base="${1:-$PWD}" n="${2:-20}"
     hx_head "largest directories under ${base/#$HOME/\~}"
-    du -xh --max-depth=3 "$base" 2>/dev/null | sort -rh | head -"$n" | sed 's/^/  /'
+    hx_du_tree "$base" 3 | sort -rh | head -"$n" | sed 's/^/  /'
     printf '\n'
 }
 hx_func_doc bigdirs "largest directories below here, one filesystem only" "bigdirs [dir] [count]"
@@ -61,11 +59,10 @@ hx_func_doc bigdirs "largest directories below here, one filesystem only" "bigdi
 bigfiles() {
     local base="${1:-$PWD}" n="${2:-20}"
     hx_head "largest files under ${base/#$HOME/\~}"
-    find "$base" -xdev -type f -not -path '*/.git/*' -printf '%s\t%p\n' 2>/dev/null \
-        | sort -rn | head -"$n" \
+    hx_files_by_size "$base" | sort -rn | head -"$n" \
         | while IFS=$(printf '\t') read -r sz path; do
               printf '  %8s  %s\n' \
-                  "$(numfmt --to=iec "$sz" 2>/dev/null || echo "$sz")" "${path/#$HOME/\~}"
+                  "$(hx_human "$sz")" "${path/#$HOME/\~}"
           done
     printf '\n'
 }

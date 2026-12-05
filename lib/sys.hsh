@@ -1,0 +1,174 @@
+#!/usr/bin/env polish
+# lib/sys.hsh — the machine, asked the same way on Linux and macOS.
+#
+# Every plugin used to call the GNU/Linux tool directly (free, nproc, ss,
+# ip, stat -c, find -printf, du -b, df -x, /proc/*). On macOS each of those
+# is missing or rejects the flag, and because the calls sat behind
+# 2>/dev/null the functions printed nothing instead of failing. This file is
+# the one place that knows the difference; callers ask a question and get
+# one output format on both systems.
+#
+# Sourced by lib/core.hsh, so an install whose loader predates this file
+# still gets it. HX_OS is probed once per shell.
+
+HX_OS="${HX_OS:-$(uname -s 2>/dev/null)}"
+
+hx_is_darwin() { [ "$HX_OS" = "Darwin" ]; }
+
+# hx_ncpu — online CPU count.
+hx_ncpu() {
+    nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null \
+        || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1
+}
+
+# hx_loadavg — "1min 5min 15min".
+hx_loadavg() {
+    local l1 l5 l15 _r
+    if [ -r /proc/loadavg ]; then
+        read -r l1 l5 l15 _r < /proc/loadavg && printf '%s %s %s\n' "$l1" "$l5" "$l15"
+    else
+        sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{ print $1, $2, $3 }'
+    fi
+}
+
+# hx_uptime_s — seconds since boot, or nothing when the system will not say.
+hx_uptime_s() {
+    local up boot
+    if [ -r /proc/uptime ]; then
+        read -r up _ < /proc/uptime && printf '%s\n' "${up%%.*}"
+    else
+        boot="$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/^{ sec = \([0-9]*\),.*/\1/p')"
+        [ -n "$boot" ] && printf '%s\n' $(( $(date +%s) - boot ))
+    fi
+}
+
+# hx_uptime — "up 3 days, 4 hours, 5 minutes", the shape of GNU `uptime -p`.
+hx_uptime() {
+    local s
+    s="$(hx_uptime_s)"
+    [ -n "$s" ] || { echo '?'; return 0; }
+    awk -v s="$s" 'function p(n, w) { return n " " w (n == 1 ? "" : "s") }
+        BEGIN { d = int(s / 86400); h = int(s % 86400 / 3600); m = int(s % 3600 / 60)
+                o = ""; if (d) o = p(d, "day"); if (h) o = o (o ? ", " : "") p(h, "hour")
+                if (m || o == "") o = o (o ? ", " : "") p(m, "minute"); print "up " o }'
+}
+
+# hx_mem_mb — "used total" RAM in MiB. On macOS "used" is active + wired +
+# compressed pages, the figure Activity Monitor calls Memory Used.
+# Caveat: it excludes the file cache on both systems, so a machine reading
+# file-heavy work looks emptier here than in `top`.
+hx_mem_mb() {
+    if hx_is_darwin; then
+        vm_stat 2>/dev/null | awk -v t="$(sysctl -n hw.memsize 2>/dev/null)" '
+            /page size of/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+$/) ps = $i }
+            /Pages active|Pages wired|occupied by compressor/ { gsub(/\./, "", $NF); u += $NF }
+            END { if (t > 0) printf "%d %d\n", u * ps / 1048576, t / 1048576 }'
+    else
+        free -m 2>/dev/null | awk '/^Mem:/ { printf "%d %d\n", $3, $2 }'
+    fi
+}
+
+# hx_swap_mb — "used total" swap in MiB (total 0 when there is none).
+hx_swap_mb() {
+    if hx_is_darwin; then
+        sysctl -n vm.swapusage 2>/dev/null | awk '{
+            for (i = 1; i <= NF; i++) { v = $(i + 2); sub(/M$/, "", v)
+                if ($i == "total") t = v; if ($i == "used") u = v }
+            printf "%d %d\n", u, t }'
+    else
+        free -m 2>/dev/null | awk '/^Swap:/ { printf "%d %d\n", $3, $2 }'
+    fi
+}
+
+# hx_file_stamp <path> — "mtime:size", the cache key for "did this file
+# change". GNU stat takes -c, BSD stat takes -f; neither accepts the other.
+hx_file_stamp() {
+    stat -c '%Y:%s' "$1" 2>/dev/null || stat -f '%m:%z' "$1" 2>/dev/null
+}
+
+# hx_file_dev <path> — the device number, i.e. which filesystem it lives on.
+hx_file_dev() { stat -c '%d' "$1" 2>/dev/null || stat -f '%d' "$1" 2>/dev/null; }
+
+# hx_human <bytes> — 1536 -> 1.5K, the shape of `numfmt --to=iec`, computed
+# in awk so both systems print the same thing.
+hx_human() {
+    awk -v b="${1:-0}" 'BEGIN { split("K M G T P", u, " "); i = 0
+        while (b >= 1024 && i < 5) { b /= 1024; i++ }
+        if (i == 0) { printf "%d\n", b; exit }
+        printf (b < 10 ? "%.1f%s\n" : "%d%s\n"), b, u[i] }'
+}
+
+# hx_files_by_size [dir] — "bytes<TAB>path" for every regular file below
+# dir on its filesystem, skipping .git. Unsorted; callers sort and cut.
+hx_files_by_size() {
+    if hx_is_darwin; then
+        find "${1:-.}" -xdev -type f -not -path '*/.git/*' \
+            -exec stat -f '%z%t%N' {} + 2>/dev/null
+    else
+        find "${1:-.}" -xdev -type f -not -path '*/.git/*' -printf '%s\t%p\n' 2>/dev/null
+    fi
+}
+
+# hx_du_tree <dir> <depth> — `du -xh` limited to depth, on one filesystem.
+# GNU spells the limit --max-depth, BSD -d; both understand -d on recent
+# coreutils, but older GNU does not, so each gets its own spelling.
+hx_du_tree() {
+    if hx_is_darwin; then du -xh -d "$2" "$1" 2>/dev/null
+    else du -xh --max-depth="$2" "$1" 2>/dev/null
+    fi
+}
+
+# hx_du_bytes <path> — total bytes under path, one filesystem. BSD du has
+# no -b; its -k blocks are the closest honest answer.
+# Caveat: on macOS this is allocated size (KiB blocks x 1024), not apparent
+# size, so sparse files read larger and tiny files round up to 4 KiB.
+hx_du_bytes() {
+    if hx_is_darwin; then
+        du -sxk "$1" 2>/dev/null | awk '{ print $1 * 1024 }'
+    else
+        du -sxb "$1" 2>/dev/null | cut -f1
+    fi
+}
+
+# hx_df_real — `df -h` for real disks only: "mount pct size avail" per
+# line. Linux drops tmpfs/overlay by type; macOS drops the read-only
+# system volume snapshots and devfs, which repeat the same container.
+hx_df_real() {
+    if hx_is_darwin; then
+        df -h 2>/dev/null | awk 'NR > 1 && $1 ~ /^\/dev\// && $NF !~ /^\/System\/Volumes\/(VM|Preboot|Update|xarts|iSCPreboot|Hardware)/ {
+            print $NF, $5, $2, $4 }'
+    else
+        df -h -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null \
+            | awk 'NR > 1 && $2 != "0" { print $6, $5, $2, $4 }'
+    fi
+}
+
+# hx_listening — listening TCP and UDP sockets, one per line, owner included
+# where the system says (macOS only shows your own processes without sudo).
+hx_listening() {
+    if hx_have ss; then ss -tulpn 2>/dev/null
+    elif hx_have lsof; then lsof -nP -iTCP -sTCP:LISTEN -iUDP 2>/dev/null
+    else netstat -an 2>/dev/null | grep -Ei 'listen|udp'
+    fi
+}
+
+# hx_ipv4 — "interface address" for every non-loopback IPv4 address.
+hx_ipv4() {
+    if hx_have ip; then
+        ip -4 addr show scope global 2>/dev/null \
+            | awk '/inet /{ split($2, a, "/"); print $NF, a[1] }'
+    else
+        ifconfig 2>/dev/null | awk '/^[a-z]/ { sub(/:$/, "", $1); i = $1 }
+            /inet / && $2 != "127.0.0.1" { print i, $2 }'
+    fi
+}
+
+# hx_top_mem [n] — the n processes using the most memory: "pmem pcpu name".
+# `ps --sort` is GNU-only; sorting the plain output works everywhere. macOS
+# reports comm as a full path (often with spaces), so it is cut to the
+# basename and everything after the second field is kept as the name.
+hx_top_mem() {
+    ps -A -o pmem= -o pcpu= -o comm= 2>/dev/null | sort -rn | head -"${1:-5}" \
+        | awk '{ p = $1; c = $2; $1 = $2 = ""; sub(/^ +/, ""); sub(/.*\//, "")
+                 print p, c, $0 }'
+}

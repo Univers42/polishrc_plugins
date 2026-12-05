@@ -201,10 +201,9 @@ hx_func_doc grepf "search file contents below here (uses ripgrep when installed)
 # biggest [n] — largest files below here.
 biggest() {
     local n="${1:-10}"
-    find . -xdev -type f -not -path '*/.git/*' -printf '%s\t%p\n' 2>/dev/null \
-        | sort -rn | head -"$n" \
+    hx_files_by_size . | sort -rn | head -"$n" \
         | while IFS=$(printf '\t') read -r sz path; do
-              printf '%8s  %s\n' "$(numfmt --to=iec "$sz" 2>/dev/null || echo "$sz")" "$path"
+              printf '%8s  %s\n' "$(hx_human "$sz")" "$path"
           done
 }
 hx_func_doc biggest "largest files below here" "biggest [count]"
@@ -396,15 +395,26 @@ note() {
 }
 hx_func_doc note "jot a timestamped note, or print them all" "note [text]"
 
+# _hx_os_name — "Ubuntu 24.04.1 LTS", "macOS 15.2", or the kernel name.
+_hx_os_name() {
+    local n
+    if hx_is_darwin; then
+        n="$(sw_vers -productName 2>/dev/null) $(sw_vers -productVersion 2>/dev/null)"
+    else
+        n="$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' /etc/os-release 2>/dev/null)"
+    fi
+    case "$n" in ''|' ') uname -s ;; *) printf '%s\n' "$n" ;; esac
+}
+
 # sysinfo — the machine, in ten lines.
 sysinfo() {
     hx_head "$(hostname 2>/dev/null)"
-    hx_kv "os"      "$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' /etc/os-release 2>/dev/null || uname -s)"
+    hx_kv "os"      "$(_hx_os_name)"
     hx_kv "kernel"  "$(uname -r)"
     hx_kv "shell"   "$(hx_shell_name) $(hx_cap_get version)  at $(hx_shell_bin)"
-    hx_kv "uptime"  "$(uptime -p 2>/dev/null || echo '?')"
-    hx_kv "cpu"     "$(nproc 2>/dev/null || echo '?') cores"
-    hx_kv "memory"  "$(free -h 2>/dev/null | awk '/^Mem:/ { print $3 " used of " $2 }')"
+    hx_kv "uptime"  "$(hx_uptime)"
+    hx_kv "cpu"     "$(hx_ncpu) cores"
+    hx_kv "memory"  "$(hx_mem_mb | awk '{ printf "%.1fG used of %.1fG", $1/1024, $2/1024 }')"
     hx_kv "home"    "$(df -h "$HOME" 2>/dev/null | awk 'NR==2 { print $4 " free of " $2 " (" $5 " used)" }')"
     hx_kv "term"    "${TERM:-?}  ${COLORTERM:+$COLORTERM  }$(hx_color_depth)-colour  $(hx_cols) columns"
     printf '\n'

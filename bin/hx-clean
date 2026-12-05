@@ -100,7 +100,19 @@ safe_path() {
     return 0
 }
 
-bytes() { du -sxb "$1" 2>/dev/null | cut -f1; }
+# This script runs under plain bash, outside the framework, so it carries its
+# own copy of the three GNU/BSD splits it needs (lib/sys.hsh has the rest).
+# Caveat: on macOS bytes() is allocated size (du -k x 1024), not apparent
+# size, so it can overstate sparse files and round tiny ones up.
+if [ "$(uname -s)" = Darwin ]; then
+    bytes() { du -sxk "$1" 2>/dev/null | awk '{ print $1 * 1024 }'; }
+    devof() { stat -f %d "$1" 2>/dev/null || echo 0; }
+    dutree() { du -xh -d "$2" "$1" 2>/dev/null; }
+else
+    bytes() { du -sxb "$1" 2>/dev/null | cut -f1; }
+    devof() { stat -c %d "$1" 2>/dev/null || echo 0; }
+    dutree() { du -xh --max-depth="$2" "$1" 2>/dev/null; }
+fi
 
 human() {
     local b="${1:-0}"
@@ -122,7 +134,7 @@ declare -a ITEMS=()
 declare -A SEEN=()
 declare -A FSBYTES=() FSMOUNT=()
 
-HOME_DEV="$(stat -c %d "$H" 2>/dev/null || echo 0)"
+HOME_DEV="$(devof "$H")"
 
 # consider <group> <path>...
 # A path can match several groups (~/.cache/pip is both "cache" and "pkg");
@@ -142,7 +154,7 @@ consider() {
         sz="$(bytes "$p")"; [ -n "$sz" ] || continue
         [ "$sz" -gt 0 ] || continue
 
-        dev="$(stat -c %d "$p" 2>/dev/null || echo 0)"
+        dev="$(devof "$p")"
         if [ -z "${FSMOUNT[$dev]:-}" ]; then
             FSMOUNT[$dev]="$(df -P "$p" 2>/dev/null | awk 'NR==2{print $6}')"
         fi
@@ -317,7 +329,7 @@ if [ "$APPLY" != 1 ]; then
     printf '  %sre-run with %s-y%s%s to delete the above.%s\n' "$DIM" "$B" "$R" "$DIM" "$R"
     echo
     [ "$WANT_TOP" = 1 ] && { printf '%slargest directories in %s%s\n' "$B" "${H/#$H/\~}" "$R"
-        du -xh --max-depth=2 "$H" 2>/dev/null | sort -rh | head -25 | sed 's/^/  /'; echo; }
+        dutree "$H" 2 | sort -rh | head -25 | sed 's/^/  /'; echo; }
     exit 0
 fi
 
@@ -344,6 +356,6 @@ df -h "$H" | awk 'NR==2{print "  "$0}'
 echo
 
 [ "$WANT_TOP" = 1 ] && { printf '%slargest directories in ~%s\n' "$B" "$R"
-    du -xh --max-depth=2 "$H" 2>/dev/null | sort -rh | head -25 | sed 's/^/  /'; echo; }
+    dutree "$H" 2 | sort -rh | head -25 | sed 's/^/  /'; echo; }
 
 exit 0
