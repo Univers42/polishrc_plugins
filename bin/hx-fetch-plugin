@@ -52,14 +52,26 @@ if [ "$kind" = "builtin" ]; then
 fi
 
 DEST="$HXH/plugins/$NAME"
-FILE="${url##*/}"
+# The source column may hold several URLs separated by spaces, fetched and
+# sourced in that order: oh-my-zsh's git plugin calls git_current_branch,
+# which lives in its lib/git.zsh, not in the plugin. Each file keeps its own
+# name. Everything is fetched into a staging dir first, so a failed or empty
+# download leaves an existing install untouched.
+STAGE="$(mktemp -d)"
+trap 'command rm -rf "$STAGE"' EXIT
+FILES=""
+for u in $url; do
+	f="${u##*/}"
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL -o "$STAGE/$f" -- "$u" || true
+	else
+		wget -q -O "$STAGE/$f" -- "$u" || true
+	fi
+	[ -s "$STAGE/$f" ] || { echo "hx-fetch-plugin: empty download for $NAME ($u)" >&2; exit 1; }
+	FILES="$FILES $f"
+done
 mkdir -p "$DEST"
-if command -v curl >/dev/null 2>&1; then
-	curl -fsSL "$url" -o "$DEST/$FILE"
-else
-	wget -q -O "$DEST/$FILE" "$url"
-fi
-[ -s "$DEST/$FILE" ] || { rm -rf "$DEST"; echo "hx-fetch-plugin: empty download for $NAME" >&2; exit 1; }
+for f in $FILES; do command mv "$STAGE/$f" "$DEST/$f"; done
 
 {
 	printf '#!/usr/bin/env %s\n' "$SHEBANG_SHELL"
@@ -70,8 +82,10 @@ fi
 	# progcomp is armed, and someone who installed a completion plugin has
 	# answered that question. Everyone else keeps the shell's default.
 	[ "$NAME" = "git-completion" ] && printf 'shopt -s progcomp\n'
-	# shellcheck disable=SC2016 # $HX_PLUGIN_DIR is for the generated file
-	printf '. "$HX_PLUGIN_DIR/%s/%s"\n' "$NAME" "$FILE"
+	for f in $FILES; do
+		# shellcheck disable=SC2016 # $HX_PLUGIN_DIR is for the generated file
+		printf '. "$HX_PLUGIN_DIR/%s/%s"\n' "$NAME" "$f"
+	done
 	# dirhistory binds ^[[A/^[[B under Terminal.app to cd up/down the tree.
 	# oh-my-zsh's own key-bindings put the terminal in application-cursor
 	# mode, where plain Up/Down send ^[OA/^[OB and never hit that binding;

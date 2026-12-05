@@ -22,6 +22,12 @@ printf 'omz-dirhistory\tzsh\tfile://%s/dirhistory.plugin.zsh\ton\td\n' \
 	"$WORK" > "$WORK/fw/plugins/catalog.tsv"
 printf 'omz-sudo\tzsh\tfile://%s/sudo.plugin.zsh\ton\ts\n' \
 	"$WORK" >> "$WORK/fw/plugins/catalog.tsv"
+printf 'lib.zsh\n' > "$WORK/lib.zsh"
+printf 'main.plugin.zsh\n' > "$WORK/main.plugin.zsh"
+printf 'multi\tzsh\tfile://%s/lib.zsh file://%s/main.plugin.zsh\toff\tm\n' \
+	"$WORK" "$WORK" >> "$WORK/fw/plugins/catalog.tsv"
+printf 'broken\tzsh\tfile://%s/sudo.plugin.zsh file://%s/missing.zsh\toff\tb\n' \
+	"$WORK" "$WORK" >> "$WORK/fw/plugins/catalog.tsv"
 
 check() {
 	if [ "$1" = "$2" ]; then printf '  pass %s\n' "$3"
@@ -46,5 +52,23 @@ check yes "$([ "$src_line" -lt "$bind_line" ] && echo yes || echo no)" \
 check 0 "$(grep -c bindkey "$SUDOW" || true)" \
 	"other plugins: arrows untouched"
 sh -n "$DIRW" && check 0 0 "dirhistory wrapper parses"
+
+# Several URLs: every file fetched, sourced in catalog order.
+HX_HOME='' sh "$WORK/fw/bin/hx-fetch-plugin" multi --home "$WORK/home" >/dev/null
+MULTIW="$WORK/home/.polish/plugins/multi/plugin.hsh"
+check "lib.zsh main.plugin.zsh" \
+	"$(sed -n 's|^\. "\$HX_PLUGIN_DIR/multi/\(.*\)"$|\1|p' "$MULTIW" | tr '\n' ' ' | sed 's/ $//')" \
+	"multi-file plugin: both files sourced, in order"
+
+# One URL failing: nothing installed, and an existing install is left alone.
+mkdir -p "$WORK/home/.polish/plugins/broken"
+printf 'old\n' > "$WORK/home/.polish/plugins/broken/plugin.hsh"
+if HX_HOME='' sh "$WORK/fw/bin/hx-fetch-plugin" broken --home "$WORK/home" >/dev/null 2>&1
+then check fails succeeded "a missing URL fails the fetch"
+else check 1 1 "a missing URL fails the fetch"; fi
+check "old" "$(cat "$WORK/home/.polish/plugins/broken/plugin.hsh")" \
+	"a failed fetch leaves the existing install untouched"
+check "" "$(ls "$WORK/home/.polish/plugins/broken" | grep -v plugin.hsh || true)" \
+	"a failed fetch leaves no partial files"
 
 exit "$FAIL"
