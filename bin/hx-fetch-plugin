@@ -72,6 +72,18 @@ fi
 	[ "$NAME" = "git-completion" ] && printf 'shopt -s progcomp\n'
 	# shellcheck disable=SC2016 # $HX_PLUGIN_DIR is for the generated file
 	printf '. "$HX_PLUGIN_DIR/%s/%s"\n' "$NAME" "$FILE"
+	# dirhistory binds ^[[A/^[[B under Terminal.app to cd up/down the tree.
+	# oh-my-zsh's own key-bindings put the terminal in application-cursor
+	# mode, where plain Up/Down send ^[OA/^[OB and never hit that binding;
+	# polish does not, so there ^[[A/^[[B ARE plain Up/Down and every
+	# press changed directory ("cd: null directory" in an empty one).
+	# Hand the plain arrows back to history after the plugin has loaded.
+	[ "$NAME" = "omz-dirhistory" ] && printf '%s\n' \
+		'case "${TERM_PROGRAM:-}" in Apple_Terminal)' \
+		"	bindkey '^[[A' up-line-or-history" \
+		"	bindkey '^[[B' down-line-or-history ;;" \
+		'esac'
+	true
 } > "$DEST/plugin.hsh"
 
 echo "hx-fetch-plugin: installed $NAME -> $DEST"
