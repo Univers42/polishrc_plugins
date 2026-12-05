@@ -32,13 +32,14 @@ has all of them in one page.
 
 ## Installing an external plugin
 
-The catalog carries proven third-party plugins — oh-my-zsh's `sudo`,
-`extract`, `dirhistory` and `colored-man-pages`, git's own `git-completion`
-and `git-prompt`, `bash-preexec`, and `z`.
+The catalog carries proven third-party plugins: oh-my-zsh plugins, git's
+own completion and prompt, `bash-preexec`, `z`. The full list, with each
+pinned source, is [catalog.md](catalog.md).
 
 ```sh
-hxp catalog
-hxp install omz-web-search
+hxp search docker            find by name or description
+hxp info omz-docker-compose  what it is and where it comes from
+hxp install omz-extract omz-copyfile
 conf reload
 ```
 
@@ -56,7 +57,8 @@ name<TAB>kind<TAB>url<TAB>default<TAB>description
 
 `kind` is `builtin`, `zsh` or `sh`. Both the framework installer and `hxp
 install` read that one file, so there is exactly one definition of how a
-plugin is fetched.
+plugin is fetched. After editing it, regenerate the page:
+`sh bin/hx-catalog-md > docs/catalog.md` (CI fails while it is stale).
 
 ---
 
