@@ -7,6 +7,15 @@
 #   source  "-" for builtin, else the URL of the single file to fetch
 #   default on|off — what "install all" enables
 #
+# Every URL is pinned to a commit, never a branch: on 2026-12-03 oh-my-zsh
+# master changed plugins/git to syntax polish does not parse yet, and an
+# unpinned catalog would have broken every new install that minute. The
+# pins are the ones polish's own plugin corpus test proves (its PINS table);
+# bump them together, after that test passes on the new commit.
+#
+# source may list several URLs separated by spaces; they are fetched and
+# sourced in order (omz-git needs oh-my-zsh's lib/git.zsh first).
+#
 # Adding a plugin = adding a line here. Nothing else changes: polish's
 # install.sh and `hxp install` both read this file.
 #
@@ -20,14 +29,28 @@ net	builtin	-	on	ip, ports, http serve, speed checks
 sentinel	builtin	-	on	greeting + system report
 forge	builtin	-	on	write and scaffold your own plugins (hxp new)
 clean	builtin	-	on	reclaim regenerable space in your home (dry run by default)
-omz-sudo	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/plugins/sudo/sudo.plugin.zsh	on	ESC-ESC prepends sudo to the line
-omz-extract	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/plugins/extract/extract.plugin.zsh	on	the extract command opens any archive
-omz-dirhistory	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/plugins/dirhistory/dirhistory.plugin.zsh	on	Alt-Left/Alt-Right walk your cd history
-omz-colored-man-pages	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/plugins/colored-man-pages/colored-man-pages.plugin.zsh	on	man pages in colour
-omz-copypath	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/plugins/copypath/copypath.plugin.zsh	off	copy the cwd to the clipboard
-omz-jsontools	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/plugins/jsontools/jsontools.plugin.zsh	off	pretty-print and validate JSON
-omz-web-search	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/plugins/web-search/web-search.plugin.zsh	off	search the web from the prompt (google foo)
-git-completion	sh	https://raw.githubusercontent.com/git/git/master/contrib/completion/git-completion.bash	on	git's own TAB completion (needs shopt -s progcomp)
-git-prompt	sh	https://raw.githubusercontent.com/git/git/master/contrib/completion/git-prompt.sh	on	__git_ps1 for your prompt
-bash-preexec	sh	https://raw.githubusercontent.com/rcaloras/bash-preexec/master/bash-preexec.sh	off	preexec/precmd hooks, bash style
-z	sh	https://raw.githubusercontent.com/rupa/z/master/z.sh	off	the classic frecency jumper
+omz-sudo	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/sudo/sudo.plugin.zsh	on	ESC-ESC prepends sudo to the line
+omz-extract	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/extract/extract.plugin.zsh	on	the extract command opens any archive
+omz-dirhistory	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/dirhistory/dirhistory.plugin.zsh	on	Alt-Left/Alt-Right walk your cd history
+omz-colored-man-pages	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/colored-man-pages/colored-man-pages.plugin.zsh	on	man pages in colour
+omz-copypath	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/copypath/copypath.plugin.zsh	off	copy the cwd to the clipboard
+omz-jsontools	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/jsontools/jsontools.plugin.zsh	off	pretty-print and validate JSON
+omz-web-search	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/web-search/web-search.plugin.zsh	off	search the web from the prompt (google foo)
+omz-git	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/lib/git.zsh https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/git/git.plugin.zsh	off	200+ git aliases (gst, gco, gpsup...; gccd needs polish #422); replaces the core g/ga/gb/gc/gco/gd/gl/gp and the git plugin gsw/gwip/gunwip
+omz-brew	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/brew/brew.plugin.zsh	off	Homebrew aliases (bubu, bubo, bcubc...)
+omz-npm	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/npm/npm.plugin.zsh	off	npm aliases (npmg, npmS, npmD, npmO...)
+omz-docker-compose	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/docker-compose/docker-compose.plugin.zsh	off	docker compose aliases (dco, dcup, dcdn, dcl...)
+omz-terraform	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/terraform/terraform.plugin.zsh	off	terraform aliases (tf, tfi, tfp, tfa...)
+omz-python	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/python/python.plugin.zsh	off	python helpers (py, pyfind, pyclean, mkv, vrun)
+omz-pip	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/pip/pip.plugin.zsh	off	pip aliases (pipi, pipu, pipreq...)
+omz-vscode	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/vscode/vscode.plugin.zsh	off	VS Code from the shell (vsc, vscd, vscn...)
+omz-rsync	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/rsync/rsync.plugin.zsh	off	rsync with progress (rsync-copy, rsync-move, rsync-update, rsync-synchronize)
+omz-history	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/history/history.plugin.zsh	off	history shortcuts (h, hl, hs, hsi)
+omz-encode64	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/encode64/encode64.plugin.zsh	on	base64 in one word (e64, d64, encodefile64)
+omz-copyfile	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/copyfile/copyfile.plugin.zsh	off	copy a file contents to the clipboard
+omz-cp	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/cp/cp.plugin.zsh	off	cpv, a cp with a progress bar (rsync)
+omz-common-aliases	zsh	https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/53f0790157d1550feccb60febe140565c8c9f25c/plugins/common-aliases/common-aliases.plugin.zsh	off	opinionated extras; replaces ll/la/lt and makes cp/mv/rm ask first
+git-completion	sh	https://raw.githubusercontent.com/git/git/566b6997dd4710b625c0882cf10a7443bf52d183/contrib/completion/git-completion.bash	on	git's own TAB completion (needs shopt -s progcomp)
+git-prompt	sh	https://raw.githubusercontent.com/git/git/566b6997dd4710b625c0882cf10a7443bf52d183/contrib/completion/git-prompt.sh	on	__git_ps1 for your prompt
+bash-preexec	sh	https://raw.githubusercontent.com/rcaloras/bash-preexec/5ae4758c36e8391fb3932e6ae68c283489fc813d/bash-preexec.sh	off	preexec/precmd hooks, bash style
+z	sh	https://raw.githubusercontent.com/rupa/z/d37a763a6a30e1b32766fecc3b8ffd6127f8a0fd/z.sh	off	the classic frecency jumper

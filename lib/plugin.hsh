@@ -70,9 +70,30 @@ hx_plugins_sorted() {
 }
 
 # hx_load_plugins — discover and source every plugin directory.
+# _hx_compsys_shims — quiet stand-ins for zsh's completion system, installed
+# only when the shell lacks it (caps: compsys=0). oh-my-zsh plugins call
+# these to register completions, which cannot take effect here; the real
+# builtins warn and return 1, which printed a line per plugin at startup and
+# broke `compdef … && …` chains. Each shim returns what zsh returns when
+# nothing is configured: registering succeeds, `zstyle -T` (true unless set)
+# is true, every other zstyle query finds nothing.
+# No compctl shim: z.sh and others take "compctl exists" to mean "this is
+# zsh" and run zsh-only code (z.sh died on `precmd_functions[(r)...]`).
+_hx_compsys_shims() {
+    compdef() { return 0; }
+    zstyle() {
+        case "${1:-}" in
+            -T) return 0 ;;
+            -*) return 1 ;;
+            *)  return 0 ;;
+        esac
+    }
+}
+
 hx_load_plugins() {
     local d name
     [ -d "$HX_PLUGIN_DIR" ] || return 0
+    hx_cap compsys || _hx_compsys_shims
     for d in "$HX_PLUGIN_DIR"/*/; do
         [ -d "$d" ] || continue               # no nullglob: guard by hand
         hx_plugin_entry "$d" || continue

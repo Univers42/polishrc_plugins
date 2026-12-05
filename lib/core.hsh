@@ -227,6 +227,14 @@ _hx_caps_probe() {
     # linter can both refuse to rely on it.
     printf 'ps1_cmdsub=0\n'
     printf 'ps2=0\n'
+
+    # zsh's completion system (compdef/zstyle). Without it every
+    # oh-my-zsh plugin that registers a completion prints a warning at
+    # startup; lib/plugin.hsh answers those calls quietly instead.
+    case "$("$bin" -c 'compdef _x x' 2>&1)" in
+        *'not supported'*|*'not found'*) printf 'compsys=0\n' ;;
+        *) printf 'compsys=1\n' ;;
+    esac
 }
 
 # hx_caps_load — read the cache, or probe and write it.
@@ -239,7 +247,7 @@ _hx_caps_probe() {
 hx_caps_load() {
     local cache="$HX_STATE/capabilities" bin key have line k v
     bin="$(hx_shell_bin)"
-    key="p2:$(hx_file_stamp "$bin" || echo unknown)"
+    key="p3:$(hx_file_stamp "$bin" || echo unknown)"
     if [ "${1:-}" != "-f" ] && [ -r "$cache" ]; then
         read -r have < "$cache" 2>/dev/null
         if [ "$have" = "#key $key" ]; then

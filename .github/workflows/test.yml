@@ -65,3 +65,5 @@ jobs:
         run: polish test/examples_prompt.hsh
       - name: Plugin fetcher
         run: sh test/fetch_plugin_test.sh
+      - name: Whole catalog installs and loads silently
+        run: sh test/catalog_test.sh
