@@ -610,6 +610,30 @@ hx_shorten() {
 # hx_now_ms -> HX_RET, milliseconds. Whatever the source, the value is only
 # ever compared against another reading from the same source, so an arbitrary
 # epoch (as /proc/uptime has) is fine.
+#
+# hx_ms_of_real <sec.frac> -> HX_RET, milliseconds. The fraction of
+# $EPOCHREALTIME is zero-padded ("1733400000.081234"), and a leading zero
+# makes shell arithmetic read it as octal: 081234 is an error whenever an 8
+# or 9 follows the zeros, i.e. at random moments (issue #6, where polish
+# then exited 127 mid-rc). So only the first three digits are kept and their
+# leading zeros dropped before any arithmetic. bash writes the locale's
+# decimal point, hence "," too.
+hx_ms_of_real() {
+    hx_sec="${1%%[.,]*}"
+    hx_frac="${1#"$hx_sec"}"
+    hx_frac="${hx_frac#?}000"
+    hx_idle="${hx_frac#???}"
+    hx_frac="${hx_frac%"$hx_idle"}"
+    while :; do
+        case "$hx_frac" in 0?*) hx_frac="${hx_frac#0}" ;; *) break ;; esac
+    done
+    case "$hx_sec$hx_frac" in
+        ''|*[!0-9]*) HX_RET=0 ;;
+        *) HX_RET=$(( hx_sec * 1000 + hx_frac )) ;;
+    esac
+    unset hx_sec hx_frac hx_idle
+}
+
 hx_now_ms() {
     case "$HX_CLOCK" in
         uptime)
@@ -633,8 +657,7 @@ hx_now_ms() {
             unset hx_up hx_idle hx_sec hx_frac
             ;;
         epochreal)
-            eval 'HX_RET=$(( ${EPOCHREALTIME%%.*} * 1000 + ${EPOCHREALTIME#*.} / 1000 ))' \
-                2>/dev/null || HX_RET=0
+            hx_ms_of_real "${EPOCHREALTIME-}"
             ;;
         epochsec)
             HX_RET=$(( ${EPOCHSECONDS:-0} * 1000 ))

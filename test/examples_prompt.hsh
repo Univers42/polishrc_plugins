@@ -130,6 +130,13 @@ ck 'hx_now_ms is monotonic' "$([ "$hx_t1" -ge "$hx_t0" ] && echo yes || echo no)
 hx_num=yes
 case "$hx_t0" in ''|*[!0-9]*) hx_num=no ;; esac
 ck 'hx_now_ms is numeric' "$hx_num" 'yes'
+
+# issue #6: zero-padded fractions with an 8 or 9 were read as octal.
+for hx_case in '5.081234:5081' '5.009999:5009' '5.000000:5000' \
+        '5.999999:5999' '5,080000:5080' '12.1:12100' '7:7000' ':0' 'x.y:0'; do
+    hx_ms_of_real "${hx_case%:*}"
+    ck "hx_ms_of_real ${hx_case%:*}" "$HX_RET" "${hx_case##*:}"
+done
 # The preexec guard is what makes durations work at all; see section 11.
 HX_ARMED=0; HX_T0=''
 hx_preexec; hx_first="$HX_T0"
