@@ -115,7 +115,9 @@ scaffolds all of this. The full contract is in [docs/plugins.md](docs/plugins.md
 
 ## Documentation
 
-`docs/` holds five hand-written guides (tour, prompt, plugins, architecture,
+`docs/catalog.md` lists every installable plugin; it is generated from
+`plugins/catalog.tsv` by `bin/hx-catalog-md`, and CI fails when it is stale.
+`docs/` also holds five hand-written guides (tour, prompt, plugins, architecture,
 troubleshooting) and `docs/reference.md`, which is **generated** from the live
 registry — never edit it by hand:
 

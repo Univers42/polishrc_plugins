@@ -113,7 +113,8 @@ hxp() {
         info)      _hxp_info "$1" ;;
         enable|on) _hxp_switch "$1" on ;;
         disable|off) _hxp_switch "$1" off ;;
-        install|add) _hxp_install "$1" ;;
+        install|add) _hxp_install "$@" ;;
+        search|find) _hxp_search "$@" ;;
         remove|rm)  _hxp_remove "$1" ;;
         update|up)  _hxp_update "${1:-}" ;;
         catalog)   _hxp_catalog ;;
@@ -129,8 +130,9 @@ _hxp_help() {
     hx_head "hxp — plugin manager"
     hx_kv "hxp list"           "installed plugins and their state"
     hx_kv "hxp catalog"        "everything installable, installed or not"
-    hx_kv "hxp info <name>"    "description, group, dependencies, what it defines"
-    hx_kv "hxp install <name>" "fetch an external plugin from the catalog"
+    hx_kv "hxp search <word>"  "catalog entries matching every word, name or description"
+    hx_kv "hxp info <name>"    "what it is and defines; for a catalog one, its source"
+    hx_kv "hxp install <n>..." "fetch external plugins from the catalog"
     hx_kv "hxp remove <name>"  "delete a fetched plugin's directory"
     hx_kv "hxp update [name]"  "re-fetch one external plugin, or all of them"
     hx_kv "hxp enable <name>"  "turn a plugin on (persisted)"
@@ -158,17 +160,51 @@ _hxp_catalog() {
     printf '\n  %shxp install <name> to fetch an external one%s\n' "$HX_GRY" "$HX_R"
 }
 
+# hxp install <name>... — each name is fetched on its own, so one bad name
+# does not stop the rest; the status is non-zero if any failed.
 _hxp_install() {
-    [ -n "${1:-}" ] || { hx_err "usage: hxp install <name>   (hxp catalog to browse)"; return 2; }
-    sh "$HX_HOME/bin/hx-fetch-plugin" "$1" || return 1
-    hx_ok "$1 installed — open a new shell or run: conf reload"
+    local n rc=0 done_=''
+    [ $# -gt 0 ] || { hx_err "usage: hxp install <name>...   (hxp search / hxp catalog)"; return 2; }
+    for n in "$@"; do
+        if sh "$HX_HOME/bin/hx-fetch-plugin" "$n"; then done_="$done_ $n"; else rc=1; fi
+    done
+    [ -n "$done_" ] && hx_ok "installed:$done_ — open a new shell or run: conf reload"
+    return "$rc"
+}
+
+# _hxp_catalog_row <name> — the catalog line for <name>, or nothing.
+_hxp_catalog_row() {
+    [ -f "$HX_HOME/plugins/catalog.tsv" ] || return 1
+    grep -v '^#' "$HX_HOME/plugins/catalog.tsv" | awk -F'\t' -v n="$1" '$1 == n { print; exit }'
+}
+
+# hxp search <word>... — catalog entries whose name or description holds
+# every word, case-insensitive; installed ones are marked.
+_hxp_search() {
+    local name kind url def desc hits=0 w hay lw
+    [ $# -gt 0 ] || { hx_err "usage: hxp search <word>..."; return 2; }
+    [ -f "$HX_HOME/plugins/catalog.tsv" ] || { hx_err "no catalog installed"; return 1; }
+    lw="$(printf '%s' "$*" | tr 'A-Z' 'a-z')"
+    while IFS='	' read -r name kind url def desc; do
+        case "$name" in ''|'#'*) continue ;; esac
+        hay="$(printf '%s %s' "$name" "$desc" | tr 'A-Z' 'a-z')"
+        for w in $lw; do
+            case "$hay" in *"$w"*) ;; *) continue 2 ;; esac
+        done
+        printf '  '
+        if [ -d "$HX_PLUGIN_DIR/$name" ]; then hx_badge on; else hx_badge off; fi
+        printf ' %s%-22s%s %s%-8s%s %s\n' "$HX_B" "$name" "$HX_R" "$HX_GRY" "$kind" "$HX_R" "$desc"
+        hits=$((hits + 1))
+    done < "$HX_HOME/plugins/catalog.tsv"
+    [ "$hits" -gt 0 ] || { hx_info "nothing in the catalog matches: $*"; return 1; }
+    printf '\n  %shxp info <name> for details  ·  hxp install <name>%s\n' "$HX_GRY" "$HX_R"
 }
 
 _hxp_remove() {
     local n="${1:-}"
     [ -n "$n" ] || { hx_err "usage: hxp remove <name>"; return 2; }
     [ -d "$HX_PLUGIN_DIR/$n" ] || { hx_err "not installed: $n"; return 1; }
-    rm -rf "$HX_PLUGIN_DIR/$n"
+    command rm -rf "$HX_PLUGIN_DIR/$n"
     hx_ok "$n removed — open a new shell or run: conf reload"
 }
 
@@ -207,7 +243,10 @@ _hxp_list() {
 _hxp_info() {
     local n="$1" key kind
     [ -n "$n" ] || { hx_err "usage: hxp info <name>"; return 2; }
-    hx_known "$n" || { hx_err "no such plugin: $n"; return 1; }
+    if ! hx_known "$n"; then
+        _hxp_info_catalog "$n" && return 0
+        hx_err "no such plugin: $n  (hxp search <word>)"; return 1
+    fi
     hx_head "$n"
     hx_kv "state"   "$(hx_badge "${HX_FEAT_STATE[$n]:-off}")"
     hx_kv "group"   "${HX_PLUG_GROUP[$n]:-?}"
@@ -222,6 +261,23 @@ _hxp_info() {
         printf '    %s%-6s%s %s%-18s%s %s\n' \
             "$HX_GRY" "$kind" "$HX_R" "$HX_B" "${key#*:}" "$HX_R" "${HX_ITEM_DESC[$key]}"
     done
+    printf '\n'
+}
+
+# A catalog plugin that is not loaded: what it is and where it comes from.
+_hxp_info_catalog() {
+    local row kind url def desc u
+    row="$(_hxp_catalog_row "$1")"
+    [ -n "$row" ] || return 1
+    kind="$(printf '%s' "$row" | cut -f2)"; url="$(printf '%s' "$row" | cut -f3)"
+    def="$(printf '%s' "$row" | cut -f4)"; desc="$(printf '%s' "$row" | cut -f5)"
+    hx_head "$1"
+    hx_kv "purpose" "$desc"
+    hx_kv "kind"    "$kind"
+    if [ -d "$HX_PLUGIN_DIR/$1" ]; then hx_kv "state" "installed, not loaded (conf reload)"
+    else hx_kv "state" "not installed — hxp install $1"; fi
+    hx_kv "default" "$def with install.sh --plugins all"
+    for u in $url; do hx_kv "source" "$u"; done
     printf '\n'
 }
 

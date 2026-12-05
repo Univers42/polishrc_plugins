@@ -1,6 +1,6 @@
 # Documentation
 
-Five guides and a generated reference. Read them in this order, or use them as
+Five guides and two generated pages. Read them in this order, or use them as
 a map and jump.
 
 | | | |
@@ -11,6 +11,7 @@ a map and jump.
 | **[How it works](architecture.md)** | load order, the registry, capabilities, hooks | before you change the framework |
 | **[When something is wrong](troubleshooting.md)** | symptoms, and what to run | |
 | **[Reference](reference.md)** | every registered item, generated from the live registry | when you know what you want |
+| **[Plugin catalog](catalog.md)** | every installable plugin and its pinned source, generated from `plugins/catalog.tsv` | before `hxp install` |
 
 ## From inside the shell
 
@@ -25,6 +26,7 @@ guide tour             one of them
 help_conf              every registered item, paged
 help_conf -s branch    search names and descriptions — the fastest way in
 hxp info git           one plugin in detail
+hxp search docker      the catalog, by name or description
 forge api              the plugin contract
 prompt tokens          the prompt token language
 ```

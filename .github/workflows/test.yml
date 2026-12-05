@@ -67,3 +67,5 @@ jobs:
         run: sh test/fetch_plugin_test.sh
       - name: Whole catalog installs and loads silently
         run: sh test/catalog_test.sh
+      - name: Catalog page and hxp search/info/install
+        run: sh test/catalog_doc_test.sh
