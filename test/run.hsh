@@ -179,7 +179,10 @@ t_false "is_set rejects an unset variable"       is_set _totally_unset_xyz
 t_eq "'a b'"      "$(quote 'a b')"   "quote wraps a spaced string"
 t_eq "'it'\\''s'" "$(quote "it's")"  "quote escapes an embedded single quote"
 
-[ -n "$(rglob /etc hostname)" ] && t_ok "rglob finds files recursively" || t_bad "rglob"
+# /etc/hostname does not exist on macOS; build the tree the test searches.
+HX_T_TREE="$(mktemp -d)"
+mkdir -p "$HX_T_TREE/a/b" && printf 'one\n' > "$HX_T_TREE/a/b/needle.txt"
+t_eq "$HX_T_TREE/a/b/needle.txt" "$(rglob "$HX_T_TREE" 'needle.*')" "rglob finds files recursively"
 
 # ── core functions ──────────────────────────────────────────────────────────
 t_head "core functions"
@@ -209,7 +212,8 @@ t_eq "ab" "$(printf '   ab  \n' | trim)" "trim strips both ends"
 # count reads STDIN when given no argument. It used to redirect from a file
 # literally named "-", which failed into an empty result.
 t_eq "2" "$(printf 'a\nb\n' | count | head -1 | trim | cols 1)" "count reads stdin"
-t_eq "1" "$(count /etc/hostname | head -1 | trim | cols 1)" "count reads a named file"
+t_eq "1" "$(count "$HX_T_TREE/a/b/needle.txt" | head -1 | trim | cols 1)" "count reads a named file"
+command rm -rf "$HX_T_TREE"
 
 _p_before="$PATH"
 path_append /tmp; path_append /tmp

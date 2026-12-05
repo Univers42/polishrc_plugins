@@ -342,13 +342,6 @@ t_true "prompt next lands on a registered theme" hx_theme_known "$HX_THEME"
 prompt prev >/dev/null 2>&1
 t_eq "$_was" "$HX_THEME" "prompt next then prev returns to where it started"
 
-if [ "${_hx_prompt_standalone:-0}" = "1" ]; then
-    printf '\n  %s/%s passed' "$HX_T_PASS" "$((HX_T_PASS + HX_T_FAIL))"
-    [ "$HX_T_SKIP" -gt 0 ] && printf ', %s skipped' "$HX_T_SKIP"
-    printf '\n\n'
-    [ "$HX_T_FAIL" -eq 0 ]
-fi
-
 # ── a prompt of your own (prompt ps1 / prompt prompt) ───────────────────────
 # The trailing space is the whole reason this lives in its own file rather
 # than in hellish.conf: conf is read with `read -r kind a b`, which drops
@@ -390,3 +383,12 @@ command rm -f "$HX_PROMPT_LOCAL"
 HX_PROMPT_LOCAL="$_pl_save"
 unset _pl_save _was_theme
 hx_prompt_apply "$HX_THEME" >/dev/null 2>&1
+
+# The summary comes last so every case above is counted, and its status is
+# the file's: CI reads the exit code, not the text.
+if [ "${_hx_prompt_standalone:-0}" = "1" ]; then
+    printf '\n  %s/%s passed' "$HX_T_PASS" "$((HX_T_PASS + HX_T_FAIL))"
+    [ "$HX_T_SKIP" -gt 0 ] && printf ', %s skipped' "$HX_T_SKIP"
+    printf '\n\n'
+    exit "$HX_T_FAIL"
+fi
