@@ -61,6 +61,7 @@ jobs:
       - name: Prompt suite
         run: polish "$HOME/.polish/test/prompt.hsh"
       - name: Prompt examples
-        run: polish "$HOME/.polish/test/examples_prompt.hsh"
+        # examples/ is not installed; this suite tests the checkout's copy.
+        run: polish test/examples_prompt.hsh
       - name: Plugin fetcher
         run: sh test/fetch_plugin_test.sh
