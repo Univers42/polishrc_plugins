@@ -60,7 +60,7 @@ _cheat_main() {
     hx_sub "disk"
     _c "diskfree"            "usage per mount        clean   what could be freed"
     hx_sub "the shell itself"
-    _c "prompt list"         "30 themes             prompt preview   see them all"
+    _c "prompt list"         "36 themes             prompt scheme    recolour"
     _c "conf list"           "every feature on/off  conf doctor      health check"
     hx_note "cheat all for every section at once  ·  guide for the written documentation"
 }
@@ -140,7 +140,7 @@ _cheat_disk() {
 
 _cheat_prompt() {
     hx_head "the prompt"
-    _c "prompt list"     "30 themes, grouped by family"
+    _c "prompt list"     "36 themes, grouped by family; prompt scheme to recolour"
     _c "prompt preview"  "render every one with your real directory and branch"
     _c "prompt <name>"   "switch now        prompt save <name>   keep it"
     _c "prompt next / prev"  "walk the list       prompt random   surprise"

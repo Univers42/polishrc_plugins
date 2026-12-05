@@ -384,6 +384,70 @@ HX_PROMPT_LOCAL="$_pl_save"
 unset _pl_save _was_theme
 hx_prompt_apply "$HX_THEME" >/dev/null 2>&1
 
+# ── colour schemes and palette slots ────────────────────────────────────────
+t_head "colour schemes"
+
+for _c in '#ff0000:196' '#000000:16' '#ffffff:231' '#808080:244' '#bd93f9:141'; do
+    hx_hex256 "${_c%:*}"
+    t_eq "${_c#*:}" "$HX_RET" "hx_hex256 ${_c%:*} is xterm index ${_c#*:}"
+done
+hx_hex256 '#12345' && t_bad "hx_hex256 refuses a 5-digit hex" \
+    || t_ok "hx_hex256 refuses a 5-digit hex"
+t_eq 32 "$(hx_basic8 84)" "an unlisted green index degrades to basic green"
+
+_sv_depth="$HX_COLOR_DEPTH"; _sv_accent="$HX_PS_ACCENT"
+HX_PS_ACCENT='#88c0d0'
+HX_COLOR_DEPTH=24;  hx_prompt_expand '{f:accent}x'
+t_eq '%F{#88c0d0}x' "$HX_RET" "{f:accent} is true colour on a 24-bit terminal"
+HX_COLOR_DEPTH=256; hx_prompt_expand '{f:accent}x'
+t_eq '%F{110}x' "$HX_RET" "{f:accent} is the nearest index on a 256 terminal"
+hx_prompt_expand '{b:#ff0000}x{f:nosuch}y{f:#zz}z'
+t_eq '%K{196}xyz' "$HX_RET" "hex works inline; an unknown slot or bad hex draws nothing"
+HX_COLOR_DEPTH=none; hx_prompt_expand '{f:accent}x'
+t_eq 'x' "$HX_RET" "no colour at all when the terminal has none"
+HX_COLOR_DEPTH="$_sv_depth"; HX_PS_ACCENT="$_sv_accent"
+
+_bad=''
+for _n in "${HX_SCHEME_ORDER[@]}"; do
+    set -- ${HX_SCHEME_DEF[$_n]}
+    [ $# -eq 7 ] || _bad="$_bad $_n"
+done
+t_eq '' "$_bad" "every scheme defines all seven slots"
+t_ok "$(printf '%s\n' "${HX_SCHEME_ORDER[@]}" | grep -c .) schemes registered"
+hx_scheme_known default && t_ok "a scheme called default exists" \
+    || t_bad "a scheme called default exists"
+hx_scheme broken 'x' 1 2 3 >/dev/null 2>&1 && t_bad "a scheme short of colours is refused" \
+    || t_ok "a scheme short of colours is refused"
+hx_scheme_known broken && t_bad "a refused scheme is not registered" \
+    || t_ok "a refused scheme is not registered"
+
+_bad=$(grep -n '{[fb]:[0-9]' "$HX_HOME/themes/70-tinted.hsh" 2>/dev/null)
+t_eq '' "$_bad" "tinted themes name no colour numbers, only slots"
+
+# Switching scheme restyles a tinted theme, keeps the scheme across a conf
+# save, and `prompt palette` turns the scheme into `custom`.
+_sv_conf="$HX_CONF"; _sv_scheme="$HX_PS_SCHEME"; _sv_theme="$HX_THEME"
+HX_CONF="$(mktemp)"
+HX_COLOR_DEPTH=24
+prompt duo >/dev/null 2>&1
+prompt scheme nord >/dev/null 2>&1
+case "$PS1" in *'#88c0d0'*) t_ok "prompt scheme nord recolours a tinted theme" ;;
+    *) t_bad "prompt scheme nord recolours a tinted theme — PS1 [$PS1]" ;; esac
+t_eq 'set HX_PS_SCHEME     nord' "$(grep HX_PS_SCHEME "$HX_CONF")" "the scheme name is saved"
+t_eq 0 "$(grep -c 'HX_PS_ACCENT' "$HX_CONF")" "a named scheme saves no slots"
+prompt palette accent 208 >/dev/null 2>&1
+t_eq custom "$HX_PS_SCHEME" "prompt palette makes the scheme custom"
+t_eq 'set HX_PS_ACCENT     208' "$(grep HX_PS_ACCENT "$HX_CONF")" "a custom palette saves its slots"
+prompt palette accent 300 >/dev/null 2>&1 && t_bad "prompt palette refuses 300" \
+    || t_ok "prompt palette refuses 300"
+prompt scheme nosuch >/dev/null 2>&1 && t_bad "prompt scheme refuses an unknown name" \
+    || t_ok "prompt scheme refuses an unknown name"
+command rm -f "$HX_CONF"
+HX_CONF="$_sv_conf"; HX_COLOR_DEPTH="$_sv_depth"
+if [ "$_sv_scheme" = custom ]; then HX_PS_SCHEME=custom; else _hx_scheme_load "$_sv_scheme"; HX_PS_SCHEME="$_sv_scheme"; fi
+hx_prompt_apply "$_sv_theme" >/dev/null 2>&1
+unset _c _n _bad _sv_depth _sv_accent _sv_conf _sv_scheme _sv_theme
+
 # The summary comes last so every case above is counted, and its status is
 # the file's: CI reads the exit code, not the text.
 if [ "${_hx_prompt_standalone:-0}" = "1" ]; then

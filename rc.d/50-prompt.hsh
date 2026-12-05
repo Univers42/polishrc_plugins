@@ -5,7 +5,7 @@
 # configuration rather than to a framework: which directory themes come from,
 # which one is on, and the compatibility surface for anything that was written
 # against the older five-theme `theme` function.
-hx_feature prompt on ui "prompt: 30 themes, a token language, and the switcher"
+hx_feature prompt on ui "prompt: 36 themes, 12 colour schemes, a token language"
 hx_guard prompt || return 0
 
 # The upstream \A animation escape repaints the prompt while the shell is
@@ -58,6 +58,15 @@ hx_var_doc PROMPT_COMMAND "the fallback prompt hook; unset when the shell has na
 # The conf file may name a theme that no longer exists -- an upgrade removed it,
 # or it lived in a themes file that got deleted. Falling back to a known-good
 # theme is better than a shell whose PS1 is empty.
+# A named scheme is loaded from its definition; `custom` keeps the slots the
+# conf file stored. A scheme that no longer exists falls back to the
+# defaults the engine already set.
+if [ "$HX_PS_SCHEME" != custom ] && ! _hx_scheme_load "$HX_PS_SCHEME"; then
+    hx_error_record "unknown colour scheme '$HX_PS_SCHEME' in ${HX_CONF##*/}; using 'default'"
+    HX_PS_SCHEME=default
+    _hx_scheme_load default
+fi
+
 HX_THEME="${HX_THEME:-vault}"
 if ! hx_theme_known "$HX_THEME"; then
     hx_error_record "unknown theme '$HX_THEME' in ${HX_CONF##*/}; using 'vault'"
@@ -78,3 +87,4 @@ hx_var_doc HX_PATH_STYLE "how {path} is drawn: smart | short | fish | tail | ful
 hx_var_doc HX_PATH_MAX   "path components before {path} elides the middle"
 hx_var_doc HX_NERD       "1 to use powerline glyphs (needs a patched font)"
 hx_var_doc HX_PS_ACCENT  "the palette colour themes lean on (prompt palette)"
+hx_var_doc HX_PS_SCHEME  "the colour scheme (prompt scheme to browse); custom after prompt palette"

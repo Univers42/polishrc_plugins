@@ -1,6 +1,7 @@
 # Prompt themes
 
-Thirty themes in six families, plus one file that is yours.
+Thirty-six themes in seven families, twelve colour schemes, plus one file
+that is yours.
 
 ```
 prompt              which theme is on, and what it shows
@@ -10,6 +11,7 @@ prompt preview      render every theme with this directory's live data
 prompt gallery      the same, grouped and described
 prompt next|prev|random
 prompt new <name>   scaffold your own into 90-local.hsh
+prompt scheme [n]   colour schemes; `prompt scheme preview` draws them all
 prompt tokens       the token language
 prompt doctor       what this terminal and this shell can actually do
 ```
@@ -25,7 +27,7 @@ failure, `\p` duration, `\J` jobs, `\U` update). Between them, most of these
 themes need no shell code at all and cannot be slow.
 
 Themes are written in **tokens** rather than raw escapes, so one palette change
-restyles all thirty, an 8-colour terminal degrades instead of smearing, and a
+restyles every theme written in slot names, an 8-colour terminal degrades instead of smearing, and a
 terminal without UTF-8 gets `+--+` instead of a row of question marks.
 
 ## The three rules
@@ -51,6 +53,7 @@ Verified against the running binary by `test/prompt.hsh`:
 | `blocks` | filled colour reads as objects, not words |
 | `expressive` | pick the palette first |
 | `focus` | each answers one question you ask all day |
+| `tinted` | every colour from the scheme: one look, any colouring |
 
 ## What a theme costs
 

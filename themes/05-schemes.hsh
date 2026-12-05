@@ -1,0 +1,49 @@
+#!/usr/bin/env polish
+# themes/05-schemes.hsh — colour schemes: one value per palette slot.
+#
+#   hx_scheme <name> <description>  ok  err  accent  alt  muted  faint  text
+#
+# A scheme recolours every theme that draws with slot names ({f:accent},
+# {b:muted}); the `tinted` family does so throughout, the older families
+# only for status and frames. Hex values are the published palettes; on a
+# terminal without true colour each one is drawn as its nearest 256-colour
+# index, then its nearest basic colour on an 8-colour terminal.
+#
+# Loaded before every theme file (05 sorts first) so `prompt scheme` works
+# whatever themes you add. Add your own in themes/90-local.hsh.
+
+hx_scheme default 'the shipped palette: green, red, sky blue on dark grey' \
+    114 203 117 141 244 238 252
+
+hx_scheme nord 'arctic frost blues, soft green and red' \
+    '#a3be8c' '#bf616a' '#88c0d0' '#b48ead' '#81a1c1' '#4c566a' '#d8dee9'
+
+hx_scheme dracula 'purple and pink on violet-grey' \
+    '#50fa7b' '#ff5555' '#bd93f9' '#ff79c6' '#6272a4' '#44475a' '#f8f8f2'
+
+hx_scheme gruvbox 'retro warm: yellow, aqua, cream' \
+    '#b8bb26' '#fb4934' '#fabd2f' '#83a598' '#a89984' '#504945' '#ebdbb2'
+
+hx_scheme solarized 'Solarized dark: blue and cyan over base01' \
+    '#859900' '#dc322f' '#268bd2' '#2aa198' '#839496' '#586e75' '#93a1a1'
+
+hx_scheme catppuccin 'Catppuccin Mocha: pastel blue and mauve' \
+    '#a6e3a1' '#f38ba8' '#89b4fa' '#cba6f7' '#9399b2' '#45475a' '#cdd6f4'
+
+hx_scheme tokyonight 'night-city blue and violet' \
+    '#9ece6a' '#f7768e' '#7aa2f7' '#bb9af7' '#565f89' '#3b4261' '#c0caf5'
+
+hx_scheme rosepine 'Rosé Pine: rose, iris and pine' \
+    '#31748f' '#eb6f92' '#ebbcba' '#c4a7e7' '#908caa' '#403d52' '#e0def4'
+
+hx_scheme everforest 'muted forest greens and teal' \
+    '#a7c080' '#e67e80' '#7fbbb3' '#d699b6' '#859289' '#4f585e' '#d3c6aa'
+
+hx_scheme mono 'greys only; status shown by brightness' \
+    250 255 252 248 244 238 252
+
+hx_scheme contrast 'maximum contrast, for low vision or bright rooms' \
+    46 196 51 226 250 245 231
+
+hx_scheme paper 'for LIGHT terminal backgrounds: dark ink, deep hues' \
+    28 160 25 90 242 250 235

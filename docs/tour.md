@@ -123,11 +123,11 @@ frees nothing on a full home directory.
 
 ## 7. Change how your prompt looks
 
-Thirty themes:
+Thirty-six themes and twelve colour schemes:
 
 ```sh
 prompt list           browse them, grouped by family
-prompt preview        render all thirty with YOUR current directory and branch
+prompt preview        render every theme with YOUR current directory and branch
 prompt vault          switch now
 prompt save vault     keep it for every new shell
 prompt random         surprise yourself
