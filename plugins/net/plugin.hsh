@@ -1,12 +1,12 @@
 #!/usr/bin/env polish
 # plugins/net/plugin.hsh — networking answers without remembering flag soup.
 hx_plugin net on net "net: ports, local/public IP, DNS, HTTP probing, port waiting" || return 0
-hx_needs ss curl dig
+hx_needs curl dig
 
 # ports [pattern] — what is listening here.
 ports() {
-    if [ -n "${1:-}" ]; then ss -tulpn 2>/dev/null | grep -i -- "$1"
-    else ss -tulpn 2>/dev/null
+    if [ -n "${1:-}" ]; then hx_listening | grep -i -- "$1"
+    else hx_listening
     fi
 }
 hx_func_doc ports "listening TCP/UDP sockets, optionally filtered" "ports [pattern]"
@@ -15,7 +15,7 @@ hx_func_doc ports "listening TCP/UDP sockets, optionally filtered" "ports [patte
 port() {
     [ -n "$1" ] || { hx_err "usage: port <number>"; return 2; }
     local out
-    out=$(ss -tulpn 2>/dev/null | grep ":$1 ")
+    out=$(hx_listening | grep -E "[:.]$1[[:space:]]")
     if [ -n "$out" ]; then printf '%s\n' "$out"
     else hx_warn "nothing listening on port $1"; return 1
     fi
@@ -23,8 +23,7 @@ port() {
 hx_func_doc port "what is listening on one port" "port <number>"
 
 localip() {
-    ip -4 addr show scope global 2>/dev/null \
-        | awk '/inet /{ split($2,a,"/"); printf "%-10s %s\n", $NF, a[1] }'
+    hx_ipv4 | awk '{ printf "%-10s %s\n", $1, $2 }'
 }
 hx_func_doc localip "this machine's LAN addresses per interface"
 

@@ -515,8 +515,9 @@ _hx_seg_rule() {
 
 _hx_seg_load() {
     HX_PS_LOAD=''
-    [ -r /proc/loadavg ] || return 0
-    read -r HX_PS_LOAD _ < /proc/loadavg 2>/dev/null
+    if [ -r /proc/loadavg ]; then read -r HX_PS_LOAD _ < /proc/loadavg 2>/dev/null
+    else HX_PS_LOAD="$(hx_loadavg)"; HX_PS_LOAD="${HX_PS_LOAD%% *}"
+    fi
     [ -n "$HX_PS_LOAD" ] && HX_PS_LOAD=" $HX_PS_LOAD"
     return 0
 }

@@ -9,11 +9,16 @@ hx_feature aliases on core "the alias set: ls, git, safety nets, navigation"
 hx_guard aliases || return 0
 
 # ── listing ─────────────────────────────────────────────────────────────────
-alias ls='ls --color=auto --group-directories-first'
-alias ll='ls -lh --color=auto --group-directories-first'
-alias la='ls -lha --color=auto --group-directories-first'
-alias lt='ls -lhtr --color=auto'
-alias l1='ls -1 --color=auto'
+# macOS ls has -G for colour and rejects --group-directories-first, so the
+# GNU spelling made ll/la print a usage error there. Decided once, by OS.
+if hx_is_darwin; then HX_LS_COLOR='-G'; HX_LS_DIRS=''
+else HX_LS_COLOR='--color=auto'; HX_LS_DIRS=' --group-directories-first'
+fi
+alias ls="ls $HX_LS_COLOR$HX_LS_DIRS"
+alias ll="ls -lh $HX_LS_COLOR$HX_LS_DIRS"
+alias la="ls -lha $HX_LS_COLOR$HX_LS_DIRS"
+alias lt="ls -lhtr $HX_LS_COLOR"
+alias l1="ls -1 $HX_LS_COLOR"
 hx_alias_doc ls "colourised ls, directories first"
 hx_alias_doc ll "long listing, human sizes"
 hx_alias_doc la "long listing including dot-files"
@@ -62,11 +67,15 @@ hx_alias_doc "rg-"  "recursive grep with line numbers (plain-grep fallback)"
 # ── disk / process ──────────────────────────────────────────────────────────
 alias df='df -h'
 alias du='du -h'
-alias free='free -h'
+# macOS has no free(1); there it is a function over the same numbers sysinfo uses.
+if hx_have free; then alias free='free -h'; hx_alias_doc free "memory, human units"
+else free() { hx_mem_mb | awk '{ printf "mem   %.1fG used of %.1fG\n", $1/1024, $2/1024 }'
+              hx_swap_mb | awk '$2 > 0 { printf "swap  %.1fG used of %.1fG\n", $1/1024, $2/1024 }'; }
+     hx_func_doc free "memory and swap, human units"
+fi
 alias psg='ps aux | grep -v grep | grep -i'
 hx_alias_doc df    "disk free, human units"
 hx_alias_doc du    "disk usage, human units"
-hx_alias_doc free  "memory, human units"
 hx_alias_doc psg   "search running processes"
 # NOTE: no 'ports' alias here on purpose — the net plugin defines a ports()
 # FUNCTION, and an alias of the same name makes its definition a syntax error
